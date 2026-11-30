@@ -87,3 +87,4 @@ define('_MI_IMFORUM_TASK_DIGEST', 'Forum digest mail');
 define('_MI_IMFORUM_TASK_CLEANUP', 'Forum cleanup');
 define('_MI_IMFORUM_CFG_READ_EXPIRE', 'Days before read marks expire');
 define('_MI_IMFORUM_CFG_READ_EXPIRE_DSC', 'Posts older than this count as read for members who have read marks, and the old marks are removed. 0 keeps all marks.');
+define('_MI_IMFORUM_MENU_TREE', 'Hierarchy');

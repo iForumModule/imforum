@@ -184,3 +184,97 @@ function imforum_import_report_html(array $report): string {
 	}
 	return $html;
 }
+
+/**
+ * The hierarchy of categories, forums and subforums as nested lists
+ *
+ * Each category lists its top level forums; a forum lists its subforums, to
+ * any depth. A forum whose parent does not exist counts as top level, a forum
+ * of a category that does not exist goes under a group of its own, and a
+ * loop in the parent links is cut instead of followed. Every text is escaped.
+ *
+ * @param list<array{id: int, title: string, url: string}> $categories in display order
+ * @param list<array{id: int, cat_id: int, parent: int, name: string, url: string, active: bool, topics: int, posts: int}> $forums in display order
+ */
+function imforum_admin_tree_html(array $categories, array $forums): string {
+	$e = static fn (mixed $text): string => htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8');
+
+	$byId = [];
+	foreach ($forums as $forum) {
+		$byId[$forum['id']] = $forum;
+	}
+	// children per parent, top level forums per category
+	$children = [];
+	$roots = [];
+	foreach ($forums as $forum) {
+		if ($forum['parent'] > 0 && $forum['parent'] !== $forum['id'] && isset($byId[$forum['parent']])) {
+			$children[$forum['parent']][] = $forum;
+		} else {
+			$roots[$forum['cat_id']][] = $forum;
+		}
+	}
+
+	$known = [];
+	foreach ($categories as $category) {
+		$known[$category['id']] = true;
+	}
+
+	$seen = [];
+	$list = static function (array $items) use (&$list, &$seen, $children, $e): string {
+		$html = '';
+		foreach ($items as $forum) {
+			if (isset($seen[$forum['id']])) {
+				continue;
+			}
+			$seen[$forum['id']] = true;
+			$html .= '<li class="imforum-tree-forum' . ($forum['active'] ? '' : ' imforum-tree-inactive') . '">'
+				. '<a href="' . $e($forum['url']) . '">' . $e($forum['name']) . '</a>'
+				. ' <span class="imforum-tree-meta">'
+				. $e(sprintf(_AM_IMFORUM_TREE_COUNTS, $forum['topics'], $forum['posts']))
+				. ($forum['active'] ? '' : ' &middot; ' . $e(_AM_IMFORUM_TREE_INACTIVE))
+				. '</span>';
+			$sub = $list($children[$forum['id']] ?? []);
+			if ($sub !== '') {
+				$html .= '<ul>' . $sub . '</ul>';
+			}
+			$html .= '</li>';
+		}
+		return $html;
+	};
+
+	$html = '<style>'
+		. '.imforum-tree,.imforum-tree ul{list-style:none;margin:0;padding-left:1.5em}'
+		. '.imforum-tree{padding-left:0}'
+		. '.imforum-tree li{margin:.25em 0;padding-left:.75em;border-left:1px solid #bbb}'
+		. '.imforum-tree-category{font-weight:bold;margin-top:.75em}'
+		. '.imforum-tree-category>ul{font-weight:normal}'
+		. '.imforum-tree-meta{color:#777;font-size:.9em}'
+		. '.imforum-tree-inactive>a{text-decoration:line-through}'
+		. '</style><ul class="imforum-tree">';
+
+	foreach ($categories as $category) {
+		$html .= '<li class="imforum-tree-category"><a href="' . $e($category['url']) . '">' . $e($category['title']) . '</a>';
+		if (!empty($roots[$category['id']])) {
+			$html .= '<ul>' . $list($roots[$category['id']]) . '</ul>';
+		}
+		$html .= '</li>';
+	}
+
+	// forums of a category that no longer exists
+	$lost = '';
+	foreach ($roots as $categoryId => $items) {
+		if (!isset($known[$categoryId])) {
+			$lost .= $list($items);
+		}
+	}
+	// whatever is left belongs to a loop of parents without a way in
+	$left = array_filter($forums, static fn (array $forum): bool => !isset($seen[$forum['id']]));
+	if ($left) {
+		$lost .= $list(array_values($left));
+	}
+	if ($lost !== '') {
+		$html .= '<li class="imforum-tree-category">' . $e(_AM_IMFORUM_TREE_NO_CATEGORY) . '<ul>' . $lost . '</ul></li>';
+	}
+
+	return $html . '</ul>';
+}

@@ -155,3 +155,10 @@ define('_AM_IMFORUM_IMPORT_WARN_NO_TEMPLATE', 'iForum heeft geen opgeslagen rech
 define('_AM_IMFORUM_IMPORT_WARN_EDITS', '%d bewerkgeschiedenissen konden niet worden gelezen en vervallen.');
 define('_AM_IMFORUM_IMPORT_WARN_COUNTERS', 'De tellers van %d forums en %d onderwerpen weken af van de hertelling.');
 define('_AM_IMFORUM_IMPORT_ERR_STEP', 'De stap "%s" is mislukt: %s');
+
+define('_AM_IMFORUM_TREE', 'Hiërarchie');
+define('_AM_IMFORUM_TREE_DSC', 'Categorieën, forums en subforums als boomstructuur, in de volgorde van de indexpagina. Klik op een naam om hem te bewerken.');
+define('_AM_IMFORUM_TREE_EMPTY', 'Er zijn nog geen categorieën of forums.');
+define('_AM_IMFORUM_TREE_COUNTS', '%d onderwerpen, %d berichten');
+define('_AM_IMFORUM_TREE_INACTIVE', 'uitgeschakeld');
+define('_AM_IMFORUM_TREE_NO_CATEGORY', 'Forums zonder categorie');

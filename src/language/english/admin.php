@@ -155,3 +155,10 @@ define('_AM_IMFORUM_IMPORT_WARN_NO_TEMPLATE', 'There is no cached permission tem
 define('_AM_IMFORUM_IMPORT_WARN_EDITS', '%d edit histories could not be read and are left out.');
 define('_AM_IMFORUM_IMPORT_WARN_COUNTERS', 'The counters of %d forums and %d topics differed from the recount.');
 define('_AM_IMFORUM_IMPORT_ERR_STEP', 'The step "%s" failed: %s');
+
+define('_AM_IMFORUM_TREE', 'Hierarchy');
+define('_AM_IMFORUM_TREE_DSC', 'Categories, forums and subforums as a tree, in the order of the index page. Click a name to edit it.');
+define('_AM_IMFORUM_TREE_EMPTY', 'There are no categories or forums yet.');
+define('_AM_IMFORUM_TREE_COUNTS', '%d topics, %d posts');
+define('_AM_IMFORUM_TREE_INACTIVE', 'switched off');
+define('_AM_IMFORUM_TREE_NO_CATEGORY', 'Forums without a category');
