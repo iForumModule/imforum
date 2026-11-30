@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace Imforum\Tests\Unit;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Checking the tree that the admin page posts after a drag and drop
+ * Which weights change when one category or forum is moved in the admin tree
  */
 final class TreeLayoutTest extends TestCase
 {
@@ -16,54 +17,38 @@ final class TreeLayoutTest extends TestCase
 		require_once IMFORUM_TEST_MODULE_PATH . '/class/TreeLayout.php';
 	}
 
-	public function testChildrenFollowTheirParentToANewCategory(): void
+	/** @return array<string, array{array<int, int>, int, int, array<int, int>|null}> */
+	public static function moves(): array
 	{
-		$layout = \mod_imforum_TreeLayout::flatten(
-			[['id' => 2, 'forums' => [['id' => 10, 'forums' => [['id' => 11, 'forums' => [['id' => 12]]]]]]], ['id' => 1, 'forums' => [['id' => 20], ['id' => 21]]]],
-			[1, 2],
-			[10, 11, 12, 20, 21]
-		);
-		self::assertNotNull($layout);
-		self::assertSame([2 => 0, 1 => 1], $layout['categories']);
-		self::assertSame(['cat_id' => 2, 'parent_forum' => 0, 'weight' => 0], $layout['forums'][10]);
-		self::assertSame(['cat_id' => 2, 'parent_forum' => 10, 'weight' => 0], $layout['forums'][11]);
-		self::assertSame(['cat_id' => 2, 'parent_forum' => 11, 'weight' => 0], $layout['forums'][12]);
-		self::assertSame(['cat_id' => 1, 'parent_forum' => 0, 'weight' => 1], $layout['forums'][21]);
-	}
-
-	public function testStringIdsFromJsonAreAccepted(): void
-	{
-		self::assertNotNull(\mod_imforum_TreeLayout::flatten([['id' => '1', 'forums' => [['id' => '5']]]], [1], [5]));
-	}
-
-	/** @return array<string, array{mixed}> */
-	public static function refused(): array
-	{
+		$siblings = [1 => 0, 2 => 1, 3 => 2, 4 => 3];
 		return [
-			'not a list' => ['x'],
-			'unknown category' => [[['id' => 9]]],
-			'unknown forum' => [[['id' => 1, 'forums' => [['id' => 99]]]]],
-			'forum twice' => [[['id' => 1, 'forums' => [['id' => 5], ['id' => 5]]]]],
-			'forum in two places' => [[['id' => 1, 'forums' => [['id' => 5]]], ['id' => 2, 'forums' => [['id' => 5]]]]],
-			'category twice' => [[['id' => 1], ['id' => 1]]],
-			'id is not a number' => [[['id' => 1, 'forums' => [['id' => '5; DROP']]]]],
-			'forums is not a list' => [[['id' => 1, 'forums' => 'x']]],
+			'in front of an earlier sibling' => [$siblings, 3, 2, [3 => 1, 2 => 2]],
+			'to the first place' => [$siblings, 4, 1, [4 => 0, 1 => 1, 2 => 2, 3 => 3]],
+			'to the last place' => [$siblings, 1, 0, [2 => 0, 3 => 1, 4 => 2, 1 => 3]],
+			'in front of its own next sibling changes nothing' => [$siblings, 2, 3, []],
+			'last when already last changes nothing' => [$siblings, 4, 0, []],
+			'unknown sibling is refused' => [$siblings, 2, 99, null],
+			'in front of itself is refused' => [$siblings, 2, 2, null],
+			'into a new, empty list' => [[], 7, 0, [7 => 0]],
+			'into a list it was not in' => [[5 => 0, 6 => 1], 7, 6, [7 => 1, 6 => 2]],
+			'gaps are closed only where needed' => [[1 => 0, 2 => 5, 3 => 9], 3, 2, [3 => 1, 2 => 2]],
 		];
 	}
 
-	#[\PHPUnit\Framework\Attributes\DataProvider('refused')]
-	public function testRefusedInput(mixed $tree): void
+	/**
+	 * @param array<int, int> $siblings
+	 * @param array<int, int>|null $expected
+	 */
+	#[DataProvider('moves')]
+	public function testReorder(array $siblings, int $id, int $before, ?array $expected): void
 	{
-		self::assertNull(\mod_imforum_TreeLayout::flatten($tree, [1, 2], [5]));
+		self::assertSame($expected, \mod_imforum_TreeLayout::reorder($siblings, $id, $before));
 	}
 
-	public function testTooDeepIsRefused(): void
+	public function testOnlyChangedSiblingsAreReturnedInALongList(): void
 	{
-		$ids = range(1, 40);
-		$node = ['id' => 40];
-		for ($i = 39; $i >= 1; $i--) {
-			$node = ['id' => $i, 'forums' => [$node]];
-		}
-		self::assertNull(\mod_imforum_TreeLayout::flatten([['id' => 1, 'forums' => [$node]]], [1], array_slice($ids, 0)));
+		$siblings = array_combine(range(1, 1000), range(0, 999));
+		$changes = \mod_imforum_TreeLayout::reorder($siblings, 999, 998);
+		self::assertSame([999 => 997, 998 => 998], $changes);
 	}
 }

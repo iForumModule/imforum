@@ -3,9 +3,10 @@
  *
  * Dropping on the top or bottom quarter of a row puts the dragged item before
  * or after it; dropping on the middle makes a forum a child of the row. A
- * category can only be placed among the categories. The whole tree is posted
- * after every drop, so moving a parent keeps its children with it, and the
- * server decides what is stored.
+ * category can only be placed among the categories. The script posts
+ * only the move after every drop (item, new parent or category, next sibling);
+ * moving a parent keeps its children with it, and the server decides what is
+ * stored.
  *
  * @license GNU GPL v2, see LICENSE
  */
@@ -44,29 +45,35 @@
 		});
 	}
 
-	function serialise(list) {
-		var out = [];
-		Array.prototype.forEach.call(list.children, function (li) {
-			var item = {id: parseInt(li.dataset.id, 10)};
-			var sub = listOf(li);
-			if (sub) {
-				item.forums = serialise(sub);
-			}
-			if (li.dataset.type === 'forum' || li.dataset.type === 'category') {
-				out.push(item);
-			}
-		});
-		return out;
+	/** The move to send: the item, its new parent or category and the sibling after it */
+	function describe(li) {
+		var move = {type: li.dataset.type, id: li.dataset.id, parent: '0', category: '0', before: '0'};
+		var holder = li.parentNode.closest('li[data-type]');
+		if (holder && holder.dataset.type === 'forum') {
+			move.parent = holder.dataset.id;
+		}
+		var category = li.parentNode.closest('li[data-type="category"]');
+		if (category) {
+			move.category = category.dataset.id;
+		}
+		if (li.dataset.type === 'category') {
+			move.category = '0';
+		}
+		var next = li.nextElementSibling;
+		if (next && next.dataset.id) {
+			move.before = next.dataset.id;
+		}
+		return move;
 	}
 
-	function save(reload) {
+	function save(move, reload) {
 		if (!root.dataset.moveUrl || busy) {
 			return;
 		}
 		busy = true;
 		var body = new URLSearchParams();
 		body.set('op', 'move');
-		body.set('tree', JSON.stringify(serialise(root)));
+		Object.keys(move).forEach(function (key) { body.set(key, move[key]); });
 		body.set(root.dataset.tokenField, root.dataset.token);
 		fetch(root.dataset.moveUrl, {method: 'POST', body: body, credentials: 'same-origin', headers: {'Accept': 'application/json'}})
 			.then(function (response) { return response.json(); })
@@ -106,7 +113,8 @@
 		}
 		var kind = row.dataset.type;
 		var where = zone(event, row.querySelector(':scope > details > summary'));
-		if (kind === 'orphans') {
+		if (kind === 'orphans' || row.closest('li[data-type="orphans"]')) {
+			// the group of forums without a category is only a place to drag them out of
 			return null;
 		}
 		if (dragged.dataset.type === 'category') {
@@ -167,7 +175,7 @@
 		}
 		refreshLeaves();
 		say('…');
-		save(function () { window.location.reload(); });
+		save(describe(item), function () { window.location.reload(); });
 		item.classList.remove('imforum-tree-dragging');
 	});
 }());

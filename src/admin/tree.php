@@ -30,12 +30,14 @@ if (strtolower((string) ($_POST['op'] ?? '')) === 'move') {
 		http_response_code(403);
 		$respond(false, _AM_IMFORUM_BAD_TOKEN);
 	}
-	$layout = mod_imforum_TreeLayout::flatten(
-		json_decode((string) ($_POST['tree'] ?? ''), true),
-		array_map('intval', array_keys($categoryHandler->getObjects(null, true))),
-		array_map('intval', array_keys($forumHandler->getObjects(null, true)))
-	);
-	if ($layout === null || !mod_imforum_TreeLayout::store($layout)) {
+	$id = imforum_admin_int('id');
+	$before = imforum_admin_int('before');
+	$moved = match ((string) ($_POST['type'] ?? '')) {
+		'category' => $id > 0 && mod_imforum_TreeLayout::moveCategory($id, $before),
+		'forum' => $id > 0 && mod_imforum_TreeLayout::moveForum($id, imforum_admin_int('parent'), imforum_admin_int('category'), $before),
+		default => false,
+	};
+	if (!$moved) {
 		http_response_code(400);
 		$respond(false, _AM_IMFORUM_TREE_SAVE_FAILED);
 	}
@@ -46,7 +48,9 @@ $criteria = new icms_db_criteria_Compo();
 $criteria->setSort('weight');
 $criteria->setOrder('ASC');
 $categories = [];
-foreach ($categoryHandler->getObjects($criteria, true) as $category) {
+$objects = $categoryHandler->getObjects($criteria, true);
+uasort($objects, static fn ($a, $b): int => [(int) $a->getVar('weight', 'n'), (int) $a->id()] <=> [(int) $b->getVar('weight', 'n'), (int) $b->id()]);
+foreach ($objects as $category) {
 	$categories[] = [
 		'id' => (int) $category->id(),
 		'title' => (string) $category->getVar('cat_title', 'n'),
@@ -58,7 +62,10 @@ $forums = [];
 $criteria = new icms_db_criteria_Compo();
 $criteria->setSort('weight');
 $criteria->setOrder('ASC');
-foreach ($forumHandler->getObjects($criteria, true) as $forum) {
+$objects = $forumHandler->getObjects($criteria, true);
+// equal weights (an import gives them all 0) are shown by id, the order reorder() assumes
+uasort($objects, static fn ($a, $b): int => [(int) $a->getVar('weight', 'n'), (int) $a->id()] <=> [(int) $b->getVar('weight', 'n'), (int) $b->id()]);
+foreach ($objects as $forum) {
 	$forums[] = [
 		'id' => (int) $forum->id(),
 		'cat_id' => (int) $forum->getVar('cat_id', 'n'),
