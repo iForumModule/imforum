@@ -19,9 +19,9 @@ include_once __DIR__ . '/include/common.php';
 $modversion = [
 	'name' => _MI_IMFORUM_NAME,
 	'version' => '1.0.0',
-	'status' => 'Alpha 8',
-	'status_version' => '1.0.0 Alpha 8',
-	'date' => '25 October 2026',
+	'status' => 'Alpha 9',
+	'status_version' => '1.0.0 Alpha 9',
+	'date' => '30 November 2026',
 	'description' => _MI_IMFORUM_DESC,
 	'author' => 'fiammybe',
 	'author_realname' => 'David Janssens',

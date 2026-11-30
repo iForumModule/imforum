@@ -87,3 +87,4 @@ define('_MI_IMFORUM_TASK_DIGEST', 'Forum: overzichtsmail');
 define('_MI_IMFORUM_TASK_CLEANUP', 'Forum: opruimen');
 define('_MI_IMFORUM_CFG_READ_EXPIRE', 'Dagen voordat leesmarkeringen vervallen');
 define('_MI_IMFORUM_CFG_READ_EXPIRE_DSC', 'Berichten die ouder zijn tellen als gelezen voor leden met leesmarkeringen, en de oude markeringen verdwijnen. 0 bewaart alle markeringen.');
+define('_MI_IMFORUM_MENU_TREE', 'Hiërarchie');
