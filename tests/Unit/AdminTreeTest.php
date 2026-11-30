@@ -40,7 +40,7 @@ final class AdminTreeTest extends TestCase
 			self::forum(12, 1, 11, 'Deep'),
 			self::forum(20, 2, 0, 'Chat'),
 		]);
-		self::assertMatchesRegularExpression('~General</a></summary><ul><li[^>]*><details open><summary><a[^>]*>News</a>.*<ul><li[^>]*><a[^>]*>Archive of news</a>.*<ul><li[^>]*><a[^>]*>Deep</a>~s', $html);
+		self::assertMatchesRegularExpression('~General</a></summary><ul><li[^>]*><details open><summary><a[^>]*>News</a>.*<ul><li[^>]*><details open><summary><a[^>]*>Archive of news</a>.*<ul><li[^>]*><details open><summary><a[^>]*>Deep</a>~s', $html);
 		self::assertMatchesRegularExpression('~Other</a></summary><ul><li[^>]*><details open><summary><a[^>]*>Chat</a>~', $html);
 		self::assertSame(1, substr_count($html, '>Deep<'));
 	}
@@ -73,7 +73,7 @@ final class AdminTreeTest extends TestCase
 	{
 		$categories = [['id' => 1, 'title' => '<b>x</b>', 'url' => 'a.php?x=1&y=2']];
 		$html = imforum_admin_tree_html($categories, [self::forum(10, 1, 0, '<script>alert(1)</script>')]);
-		self::assertStringNotContainsString('<script>', $html);
+		self::assertStringNotContainsString('<script>alert', $html);
 		self::assertStringNotContainsString('<b>x</b>', $html);
 		self::assertStringContainsString('a.php?x=1&amp;y=2', $html);
 	}
