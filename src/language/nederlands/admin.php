@@ -157,8 +157,12 @@ define('_AM_IMFORUM_IMPORT_WARN_COUNTERS', 'De tellers van %d forums en %d onder
 define('_AM_IMFORUM_IMPORT_ERR_STEP', 'De stap "%s" is mislukt: %s');
 
 define('_AM_IMFORUM_TREE', 'Hiërarchie');
-define('_AM_IMFORUM_TREE_DSC', 'Categorieën, forums en subforums als boomstructuur, in de volgorde van de indexpagina. Klik op een naam om hem te bewerken.');
+define('_AM_IMFORUM_TREE_DSC', 'Categorieën, forums en subforums als boomstructuur, in de volgorde van de indexpagina. Klik op een naam om hem te bewerken, klik op het pijltje om een tak in te klappen en sleep een rij om ze te verplaatsen; een forum neemt zijn subforums mee. Laat los op het midden van een rij om van een forum een subforum te maken, op de boven- of onderrand om het ervoor of erna te plaatsen.');
 define('_AM_IMFORUM_TREE_EMPTY', 'Er zijn nog geen categorieën of forums.');
 define('_AM_IMFORUM_TREE_COUNTS', '%d onderwerpen, %d berichten');
 define('_AM_IMFORUM_TREE_INACTIVE', 'uitgeschakeld');
 define('_AM_IMFORUM_TREE_NO_CATEGORY', 'Forums zonder categorie');
+define('_AM_IMFORUM_TREE_EXPAND', 'Alles uitklappen');
+define('_AM_IMFORUM_TREE_COLLAPSE', 'Alles inklappen');
+define('_AM_IMFORUM_TREE_SAVED', 'De nieuwe volgorde is opgeslagen.');
+define('_AM_IMFORUM_TREE_SAVE_FAILED', 'De nieuwe volgorde kon niet worden opgeslagen; de pagina wordt herladen.');

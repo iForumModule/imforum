@@ -13,6 +13,7 @@ final class AdminTreeTest extends TestCase
 {
 	public static function setUpBeforeClass(): void
 	{
+		require_once IMFORUM_TEST_MODULE_PATH . '/include/common.php';
 		require_once IMFORUM_TEST_MODULE_PATH . '/include/admin.php';
 		require_once IMFORUM_TEST_MODULE_PATH . '/language/english/admin.php';
 	}
@@ -39,9 +40,26 @@ final class AdminTreeTest extends TestCase
 			self::forum(12, 1, 11, 'Deep'),
 			self::forum(20, 2, 0, 'Chat'),
 		]);
-		self::assertMatchesRegularExpression('~General</a><ul><li[^>]*><a[^>]*>News</a>.*<ul><li[^>]*><a[^>]*>Archive of news</a>.*<ul><li[^>]*><a[^>]*>Deep</a>~s', $html);
-		self::assertMatchesRegularExpression('~Other</a><ul><li[^>]*><a[^>]*>Chat</a>~', $html);
+		self::assertMatchesRegularExpression('~General</a></summary><ul><li[^>]*><details open><summary><a[^>]*>News</a>.*<ul><li[^>]*><a[^>]*>Archive of news</a>.*<ul><li[^>]*><a[^>]*>Deep</a>~s', $html);
+		self::assertMatchesRegularExpression('~Other</a></summary><ul><li[^>]*><details open><summary><a[^>]*>Chat</a>~', $html);
 		self::assertSame(1, substr_count($html, '>Deep<'));
+	}
+
+	public function testBranchesCollapseAndRowsCarryTheirId(): void
+	{
+		$html = imforum_admin_tree_html(self::categories(), [self::forum(10, 1, 0, 'News')]);
+		self::assertStringContainsString('<details open><summary>', $html);
+		self::assertStringContainsString('data-type="category" data-id="1"', $html);
+		self::assertStringContainsString('data-type="forum" data-id="10"', $html);
+		self::assertStringNotContainsString('data-move-url', $html);
+	}
+
+	public function testMoveAddressAndTokenAreEscapedAndLoadTheScript(): void
+	{
+		$html = imforum_admin_tree_html(self::categories(), [], 'http://x/tree.php?a=1&b=2', 'to"ken');
+		self::assertStringContainsString('data-move-url="http://x/tree.php?a=1&amp;b=2"', $html);
+		self::assertStringContainsString('data-token="to&quot;ken"', $html);
+		self::assertStringContainsString('assets/js/tree.js', $html);
 	}
 
 	public function testInactiveForumIsMarked(): void
@@ -71,7 +89,7 @@ final class AdminTreeTest extends TestCase
 	public function testMissingParentCountsAsTopLevel(): void
 	{
 		$html = imforum_admin_tree_html(self::categories(), [self::forum(10, 1, 777, 'Orphan')]);
-		self::assertMatchesRegularExpression('~General</a><ul><li[^>]*><a[^>]*>Orphan</a>~', $html);
+		self::assertMatchesRegularExpression('~General</a></summary><ul><li[^>]*><details open><summary><a[^>]*>Orphan</a>~', $html);
 	}
 
 	public function testLoopInParentLinksTerminatesAndShowsEveryForumOnce(): void

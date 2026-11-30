@@ -2,7 +2,8 @@
 /**
  * Hierarchy: categories, forums and subforums as a tree
  *
- * Read only; each name links to its edit form.
+ * Each name links to its edit form. The tree can be collapsed, and a drag and
+ * drop posts the new order to this script (op=move), which answers in JSON.
  *
  * @copyright	The iForum project
  * @license		GNU GPL v2, see LICENSE
@@ -14,6 +15,32 @@ include_once __DIR__ . '/admin_header.php';
 
 $categoryHandler = icms_getModuleHandler('category', IMFORUM_DIRNAME);
 $forumHandler = icms_getModuleHandler('forum', IMFORUM_DIRNAME);
+
+/** The name of the form field the core reads its security token from */
+$tokenField = (defined('_TOKEN') ? _TOKEN : 'XOOPS_TOKEN') . '_REQUEST';
+
+if (strtolower((string) ($_POST['op'] ?? '')) === 'move') {
+	// Called by assets/js/tree.js: answers in JSON and hands out a fresh token
+	$respond = static function (bool $ok, string $message = '') use ($tokenField): never {
+		header('Content-Type: application/json; charset=UTF-8');
+		echo json_encode(['ok' => $ok, 'message' => $message, 'token' => icms::$security->createToken(), 'field' => $tokenField]);
+		exit;
+	};
+	if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? '')) !== 'POST' || !icms::$security->check()) {
+		http_response_code(403);
+		$respond(false, _AM_IMFORUM_BAD_TOKEN);
+	}
+	$layout = mod_imforum_TreeLayout::flatten(
+		json_decode((string) ($_POST['tree'] ?? ''), true),
+		array_map('intval', array_keys($categoryHandler->getObjects(null, true))),
+		array_map('intval', array_keys($forumHandler->getObjects(null, true)))
+	);
+	if ($layout === null || !mod_imforum_TreeLayout::store($layout)) {
+		http_response_code(400);
+		$respond(false, _AM_IMFORUM_TREE_SAVE_FAILED);
+	}
+	$respond(true);
+}
 
 $criteria = new icms_db_criteria_Compo();
 $criteria->setSort('weight');
@@ -44,4 +71,4 @@ foreach ($forumHandler->getObjects($criteria, true) as $forum) {
 	];
 }
 
-imforum_admin_page(10, _AM_IMFORUM_TREE, $categories || $forums ? imforum_admin_tree_html($categories, $forums) : '<p>' . _AM_IMFORUM_TREE_EMPTY . '</p>', _AM_IMFORUM_TREE_DSC);
+imforum_admin_page(10, _AM_IMFORUM_TREE, $categories || $forums ? imforum_admin_tree_html($categories, $forums, imforum_admin_url('tree.php'), icms::$security->createToken(), $tokenField) : '<p>' . _AM_IMFORUM_TREE_EMPTY . '</p>', _AM_IMFORUM_TREE_DSC);

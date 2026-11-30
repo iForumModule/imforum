@@ -157,8 +157,12 @@ define('_AM_IMFORUM_IMPORT_WARN_COUNTERS', 'The counters of %d forums and %d top
 define('_AM_IMFORUM_IMPORT_ERR_STEP', 'The step "%s" failed: %s');
 
 define('_AM_IMFORUM_TREE', 'Hierarchy');
-define('_AM_IMFORUM_TREE_DSC', 'Categories, forums and subforums as a tree, in the order of the index page. Click a name to edit it.');
+define('_AM_IMFORUM_TREE_DSC', 'Categories, forums and subforums as a tree, in the order of the index page. Click a name to edit it, click the arrow to collapse a branch, and drag a row to move it; a forum takes its subforums with it. Drop on the middle of a row to make a forum a subforum, on its top or bottom edge to place it before or after.');
 define('_AM_IMFORUM_TREE_EMPTY', 'There are no categories or forums yet.');
 define('_AM_IMFORUM_TREE_COUNTS', '%d topics, %d posts');
 define('_AM_IMFORUM_TREE_INACTIVE', 'switched off');
 define('_AM_IMFORUM_TREE_NO_CATEGORY', 'Forums without a category');
+define('_AM_IMFORUM_TREE_EXPAND', 'Expand all');
+define('_AM_IMFORUM_TREE_COLLAPSE', 'Collapse all');
+define('_AM_IMFORUM_TREE_SAVED', 'The new order has been saved.');
+define('_AM_IMFORUM_TREE_SAVE_FAILED', 'The new order could not be saved; the page is reloaded.');
