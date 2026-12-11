@@ -13,6 +13,46 @@
 
 include_once __DIR__ . '/admin_header.php';
 
+/** Where the state of a running import waits between the requests */
+const IMFORUM_IMPORT_SESSION = 'imforum_import';
+
+/** The name of the form field the core reads its security token from */
+$tokenField = (defined('_TOKEN') ? _TOKEN : 'XOOPS_TOKEN') . '_REQUEST';
+
+if (strtolower((string) ($_POST['op'] ?? '')) === 'step') {
+	// Called by the progress bar: one piece of the import per request, answered in JSON with a fresh token
+	$respond = static function (array $answer) use ($tokenField): void {
+		header('Content-Type: application/json; charset=UTF-8');
+		echo json_encode($answer + ['token' => icms::$security->createToken(), 'field' => $tokenField]);
+		exit;
+	};
+	if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? '')) !== 'POST' || !icms::$security->check()) {
+		http_response_code(403);
+		$respond(['ok' => false, 'done' => false, 'message' => _AM_IMFORUM_BAD_TOKEN]);
+	}
+	$state = $_SESSION[IMFORUM_IMPORT_SESSION] ?? null;
+	if (!is_array($state)) {
+		http_response_code(409);
+		$respond(['ok' => false, 'done' => true, 'message' => _AM_IMFORUM_IMPORT_NO_RUN]);
+	}
+	@set_time_limit(0);
+	ignore_user_abort(true);
+	$state = (new mod_imforum_Importer($state['encoding'], $state['now']))->advance($state);
+	$answer = ['ok' => !$state['report']['errors'], 'done' => $state['done'], 'percent' => mod_imforum_Importer::percent($state), 'label' => $state['label'], 'html' => ''];
+	if ($state['done']) {
+		unset($_SESSION[IMFORUM_IMPORT_SESSION]);
+		$answer['html'] = imforum_import_report_html($state['report']);
+		if ($state['report']['ok']) {
+			$answer['html'] .= '<h2>' . htmlspecialchars(_AM_IMFORUM_IMPORT_VERIFY, ENT_QUOTES, 'UTF-8') . '</h2>'
+				. imforum_import_report_html((new mod_imforum_Importer($state['encoding'], $state['now']))->verify());
+			$answer['message'] = _AM_IMFORUM_IMPORT_DONE;
+		}
+	} else {
+		$_SESSION[IMFORUM_IMPORT_SESSION] = $state;
+	}
+	$respond($answer);
+}
+
 $op = imforum_admin_op(['run', 'rollback']);
 $encoding = ($_POST['encoding'] ?? $_GET['encoding'] ?? '') === mod_imforum_Importer::ENCODING_UTF8_BYTES
 	? mod_imforum_Importer::ENCODING_UTF8_BYTES
@@ -31,7 +71,8 @@ $form = static function () use ($encoding): string {
 	imforum_form_add($form, new icms_form_elements_Label('', $e(_AM_IMFORUM_IMPORT_STEPS)));
 	imforum_form_add($form, $select);
 	$buttons = '';
-	foreach (['check' => _AM_IMFORUM_IMPORT_CHECK, 'askrun' => _AM_IMFORUM_IMPORT_RUN, 'verify' => _AM_IMFORUM_IMPORT_VERIFY, 'askrollback' => _AM_IMFORUM_IMPORT_ROLLBACK] as $value => $label) {
+	$resume = isset($_SESSION[IMFORUM_IMPORT_SESSION]) ? ['resume' => _AM_IMFORUM_IMPORT_RESUME] : [];
+	foreach ($resume + ['check' => _AM_IMFORUM_IMPORT_CHECK, 'askrun' => _AM_IMFORUM_IMPORT_RUN, 'verify' => _AM_IMFORUM_IMPORT_VERIFY, 'askrollback' => _AM_IMFORUM_IMPORT_ROLLBACK] as $value => $label) {
 		$buttons .= '<button type="submit" name="op" value="' . $value . '">' . $e($label) . '</button> ';
 	}
 	imforum_form_add($form, new icms_form_elements_Label('', $buttons));
@@ -53,15 +94,22 @@ switch ($op) {
 		break;
 
 	case 'run':
-		// a long import must not stop when the browser gives up waiting
-		@set_time_limit(0);
-		ignore_user_abort(true);
-		$report = $importer->run();
-		$html = imforum_import_report_html($report);
-		if ($report['ok']) {
-			$html .= '<h2>' . htmlspecialchars(_AM_IMFORUM_IMPORT_VERIFY, ENT_QUOTES, 'UTF-8') . '</h2>' . imforum_import_report_html($importer->verify());
+	case 'resume':
+		// the import runs in small steps, each one a request of the progress bar
+		if ($op === 'run') {
+			@set_time_limit(0);
+			$state = $importer->begin();
+			if ($state['done']) {
+				imforum_admin_page(9, _AM_IMFORUM_IMPORT, static fn (): string => $form() . imforum_import_report_html($state['report']));
+				break;
+			}
+			$_SESSION[IMFORUM_IMPORT_SESSION] = $state;
+		} elseif (!isset($_SESSION[IMFORUM_IMPORT_SESSION]) || !is_array($_SESSION[IMFORUM_IMPORT_SESSION])) {
+			redirect_header(imforum_admin_url('import.php'), 3, _AM_IMFORUM_IMPORT_NO_RUN);
+			exit;
 		}
-		imforum_admin_page(9, _AM_IMFORUM_IMPORT, static fn (): string => $form() . $html, $report['ok'] ? _AM_IMFORUM_IMPORT_DONE : '');
+		$state = $_SESSION[IMFORUM_IMPORT_SESSION];
+		imforum_admin_page(9, _AM_IMFORUM_IMPORT, static fn (): string => imforum_import_progress_html($state, imforum_admin_url('import.php'), icms::$security->createToken(), $tokenField) . '<div id="imforum-import-result"></div>');
 		break;
 
 	case 'rollback':

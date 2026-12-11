@@ -95,6 +95,55 @@ final class ImportTest extends IntegrationTestCase
 		self::assertSame(0, self::rows('category'));
 	}
 
+	public function testTheSteppedImportGivesTheSameResultAsRun(): void
+	{
+		$expected = $this->importer()->run();
+		$posts = self::rows('post');
+		$topics = self::rows('topic');
+
+		// a chunk of 2 rows makes topics, posts, edits and files run over several requests,
+		// and every request is a new importer that only knows the state, as in the browser
+		$state = $this->importer()->begin();
+		self::assertFalse($state['done']);
+		self::assertSame(0, Importer::percent($state));
+		$requests = 0;
+		while (!$state['done']) {
+			$state = unserialize(serialize($state));
+			$state = (new Importer($state['encoding'], $state['now'], Importer::SOURCE_DIRNAME, 2))->advance($state);
+			self::assertLessThan(500, ++$requests);
+		}
+
+		self::assertGreaterThan($state['steps'], $requests, 'large steps take more than one request');
+		self::assertSame(100, Importer::percent($state));
+		self::assertTrue($state['report']['ok'], implode(' ', $state['report']['errors']));
+		self::assertSame($posts, self::rows('post'));
+		self::assertSame($topics, self::rows('topic'));
+		self::assertSame($expected['rows'], $state['report']['rows']);
+		self::assertSame([], $this->importer()->verify()['errors']);
+	}
+
+	public function testABeginEmptiesTheTargetAgain(): void
+	{
+		$this->importer()->run();
+		self::assertGreaterThan(0, self::rows('post'));
+
+		$state = $this->importer()->begin();
+
+		self::assertFalse($state['done']);
+		self::assertSame(0, self::rows('post'));
+	}
+
+	public function testABeginStopsOnErrors(): void
+	{
+		Db::execute('DELETE FROM ' . XOOPS_DB_PREFIX . "_modules WHERE dirname = 'iforum'");
+
+		$state = $this->importer()->begin();
+
+		self::assertTrue($state['done']);
+		self::assertFalse($state['report']['ok']);
+		self::assertSame($state, $this->importer()->advance($state), 'a finished state stays as it is');
+	}
+
 	public function testTheCheckStopsOnAMissingTableOrColumn(): void
 	{
 		OldIforum::drop('posts_text');
