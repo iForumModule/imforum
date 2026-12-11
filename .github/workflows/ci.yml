@@ -48,6 +48,42 @@ jobs:
       - name: Unit tests
         run: composer test
 
+  php74:
+    name: PHP 7.4 compatibility
+    runs-on: ubuntu-latest
+    env:
+      ICMS_CORE_PATH: ${{ github.workspace }}/core/htdocs
+    steps:
+      - name: Checkout module
+        uses: actions/checkout@v4
+
+      - name: Checkout ImpressCMS core (signatures for PHPStan)
+        uses: actions/checkout@v4
+        with:
+          repository: fiammybe/impresscms
+          ref: main
+          path: core
+
+      # ImpressCMS 2.0 supports PHP 7.4; the module sources must parse there
+      - name: Lint the module on PHP 7.4
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          coverage: none
+      - run: find src -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+
+      # php -l cannot see types such as `mixed`, which are valid class names before PHP 8.0 and only fail when the method runs; PHPStan with phpVersion 7.4 reports them
+      - name: Set up PHP for PHPStan
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          coverage: none
+          tools: composer:v2
+      - name: Install dev dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+      - name: PHPStan as PHP 7.4
+        run: composer analyse:php74 -- --no-progress --memory-limit=1G
+
   integration:
     name: Integration, PHP ${{ matrix.php }}, ${{ matrix.db }} ${{ matrix.engine || 'default engine' }}
     runs-on: ubuntu-latest

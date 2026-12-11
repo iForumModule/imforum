@@ -91,7 +91,7 @@ class mod_imforum_LegacyUrl {
 	 * Called from the scripts of the stub module. Without imforum there is
 	 * nothing to go to, so the visitor ends up on the home page.
 	 */
-	public static function redirect(string $script): never {
+	public static function redirect(string $script): void {
 		$base = defined('IMFORUM_URL') ? IMFORUM_URL : ICMS_URL . '/modules/imforum/';
 		$lookup = static function (int $postId): int {
 			$post = icms_getModuleHandler('post', 'imforum')->get($postId);

@@ -61,11 +61,12 @@ class mod_imforum_PostForm {
 		}
 		$form_post->setVar('post_karma', max(0, (int) ($values['post_karma'] ?? 0)));
 
-		$caption = match ($mode) {
-			'new' => _MD_IMFORUM_NEW_TOPIC,
-			'reply' => _MD_IMFORUM_REPLY,
-			default => _MD_IMFORUM_EDIT,
-		};
+		$caption = _MD_IMFORUM_EDIT;
+		if ($mode === 'new') {
+			$caption = _MD_IMFORUM_NEW_TOPIC;
+		} elseif ($mode === 'reply') {
+			$caption = _MD_IMFORUM_REPLY;
+		}
 		$form = new icms_ipf_form_Secure($form_post, 'imforum_post', $caption, mod_imforum_View::url('post'), null, $mode === 'edit' ? _MD_IMFORUM_SAVE : _MD_IMFORUM_POST);
 		$form->addCustomButton('preview_button', _MD_IMFORUM_PREVIEW);
 

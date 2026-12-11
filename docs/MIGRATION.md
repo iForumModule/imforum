@@ -4,7 +4,7 @@ imforum runs next to iForum while you import, so the old forum keeps working unt
 
 ## Before you start
 
-- ImpressCMS 2.0 on PHP 8.2 or newer and MySQL 5.5.3 or newer, with the PDO driver (`XOOPS_DB_TYPE` is `pdo.mysql`).
+- ImpressCMS 2.0 on PHP 7.4 or newer and MySQL 5.5.3 or newer, with the PDO driver (`XOOPS_DB_TYPE` is `pdo.mysql`).
 - A backup of the database and of `uploads/iforum`.
 - The tables of imforum are created as utf8mb4. On MySQL 5.5 the check refuses tables in another character set and says how to convert them.
 
