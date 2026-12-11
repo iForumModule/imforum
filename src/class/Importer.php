@@ -35,6 +35,9 @@ class mod_imforum_Importer {
 	/** Rows per INSERT in the steps that loop in PHP */
 	private const BATCH = 500;
 
+	/** Rows copied per request in the steps that can be split (topics, posts, edits, files) */
+	public const CHUNK = 2000;
+
 	/** Posts compared by checksum */
 	private const SAMPLE = 200;
 
@@ -80,10 +83,13 @@ class mod_imforum_Importer {
 
 	private int $now;
 
+	private int $chunk;
+
 	/** @var array<string, bool> */
 	private array $present = [];
 
-	public function __construct(string $encoding = self::ENCODING_AS_IS, ?int $now = null, string $sourceDirname = self::SOURCE_DIRNAME) {
+	public function __construct(string $encoding = self::ENCODING_AS_IS, ?int $now = null, string $sourceDirname = self::SOURCE_DIRNAME, int $chunk = self::CHUNK) {
+		$this->chunk = max(1, $chunk);
 		$this->encoding = $encoding;
 		$this->sourceDirname = $sourceDirname;
 		if (function_exists('icms_loadLanguageFile')) {
@@ -111,55 +117,88 @@ class mod_imforum_Importer {
 	}
 
 	/**
-	 * Empty the target and copy everything
+	 * Empty the target and copy everything, all in this request
 	 *
-	 * Refuses to start when check() finds errors.
+	 * Refuses to start when check() finds errors. The browser uses begin() and
+	 * advance() instead, one small step per request.
 	 *
 	 * @return array{ok: bool, errors: list<string>, warnings: list<string>, rows: list<array{label: string, source: int|string, target: int|string, note: string}>, log: list<string>}
 	 */
 	public function run(): array {
-		$report = self::newReport();
-		$this->checkStructure($report);
-		if ($report['errors']) {
-			return $report;
+		$state = $this->begin();
+		while (!$state['done']) {
+			$state = $this->advance($state);
 		}
-		$oldMid = $this->moduleId($this->sourceDirname);
-		$newMid = $this->moduleId(IMFORUM_DIRNAME);
+		return $state['report'];
+	}
 
-		$this->clearTarget($newMid);
-		$report['log'][] = _AM_IMFORUM_IMPORT_LOG_EMPTIED;
+	/**
+	 * Start a stepped import: check the structure and empty the target
+	 *
+	 * The state that comes back holds only arrays, strings and numbers, so it fits in a session.
+	 * Give it to advance() until it says done.
+	 *
+	 * @return array{done: bool, step: int, steps: int, cursor: int, label: string, acc: array{source: int, target: int, note: string}|null, encoding: string, now: int, report: array{ok: bool, errors: list<string>, warnings: list<string>, rows: list<array{label: string, source: int|string, target: int|string, note: string}>, log: list<string>}}
+	 */
+	public function begin(): array {
+		$report = self::newReport();
+		$state = ['done' => false, 'step' => 0, 'steps' => count($this->steps(0, 0)), 'cursor' => 0, 'label' => '', 'acc' => null, 'encoding' => $this->encoding, 'now' => $this->now, 'report' => $report];
+		$this->checkStructure($state['report']);
+		if ($state['report']['errors']) {
+			$state['done'] = true;
+			return $state;
+		}
+		$this->clearTarget($this->moduleId(IMFORUM_DIRNAME));
+		$state['report']['log'][] = _AM_IMFORUM_IMPORT_LOG_EMPTIED;
+		$state['label'] = $this->steps(0, 0)[0][0];
+		return $state;
+	}
 
-		$steps = [
-			[_AM_IMFORUM_IMPORT_CATEGORIES, fn (): array => $this->copyCategories()],
-			[_AM_IMFORUM_IMPORT_FORUMS, fn (): array => $this->copyForums()],
-			[_AM_IMFORUM_IMPORT_MODERATORS, fn (): array => $this->copyModerators()],
-			[_AM_IMFORUM_IMPORT_TOPICS, fn (): array => $this->copyTopics()],
-			[_AM_IMFORUM_IMPORT_POSTS, fn (): array => $this->copyPosts()],
-			[_AM_IMFORUM_IMPORT_EDITS, fn (): array => $this->copyEdits()],
-			[_AM_IMFORUM_IMPORT_ATTACHMENTS, fn (): array => $this->copyAttachments()],
-			[_AM_IMFORUM_IMPORT_REPORTS, fn (): array => $this->copyReports()],
-			[_AM_IMFORUM_IMPORT_SUSPENSIONS, fn (): array => $this->copySuspensions()],
-			[_AM_IMFORUM_IMPORT_READMARKS, fn (): array => $this->copyReadmarks()],
-			[_AM_IMFORUM_IMPORT_DIGESTS, fn (): array => $this->copyDigests()],
-			[_AM_IMFORUM_IMPORT_ARCHIVE, fn (): array => $this->copyArchive()],
-			[_AM_IMFORUM_IMPORT_PERMISSIONS, fn (): array => $this->copyPermissions($oldMid, $newMid)],
-			[_AM_IMFORUM_IMPORT_NOTIFICATIONS, fn (): array => $this->copyNotifications($oldMid, $newMid)],
-			[_AM_IMFORUM_IMPORT_SETTINGS, fn (): array => $this->copySettings($oldMid, $newMid)],
-			[_AM_IMFORUM_IMPORT_TEMPLATE, fn (): array => $this->copyTemplate()],
-			[_AM_IMFORUM_IMPORT_FILES, fn (): array => $this->copyFiles()],
-		];
-		$current = '';
+	/**
+	 * Do the next piece of work: one chunk of a large step or one small step
+	 *
+	 * After the last step the counters are recounted and the state is done.
+	 *
+	 * @param array{done: bool, step: int, steps: int, cursor: int, label: string, acc: array{source: int, target: int, note: string}|null, encoding: string, now: int, report: array{ok: bool, errors: list<string>, warnings: list<string>, rows: list<array{label: string, source: int|string, target: int|string, note: string}>, log: list<string>}} $state
+	 * @return array{done: bool, step: int, steps: int, cursor: int, label: string, acc: array{source: int, target: int, note: string}|null, encoding: string, now: int, report: array{ok: bool, errors: list<string>, warnings: list<string>, rows: list<array{label: string, source: int|string, target: int|string, note: string}>, log: list<string>}}
+	 */
+	public function advance(array $state): array {
+		if ($state['done']) {
+			return $state;
+		}
+		// a new request: learn which optional tables exist
+		$scratch = self::newReport();
+		$this->checkStructure($scratch);
+		$steps = $this->steps($this->moduleId($this->sourceDirname), $this->moduleId(IMFORUM_DIRNAME));
+		[$label, $work] = $steps[$state['step']];
 		try {
-			foreach ($steps as [$label, $step]) {
-				$current = $label;
-				$result = $step();
-				$report['rows'][] = ['label' => $label, 'source' => $result['source'], 'target' => $result['target'], 'note' => $result['note']];
-				array_push($report['warnings'], ...$result['warnings']);
-				$report['log'][] = sprintf(_AM_IMFORUM_IMPORT_LOG_STEP, $label, $result['target']);
-			}
+			$result = $work($state['cursor']);
 		} catch (RuntimeException $e) {
-			$report['errors'][] = sprintf(_AM_IMFORUM_IMPORT_ERR_STEP, $current, $e->getMessage());
-			return $report;
+			$state['report']['errors'][] = sprintf(_AM_IMFORUM_IMPORT_ERR_STEP, $label, $e->getMessage());
+			$state['report']['ok'] = false;
+			$state['done'] = true;
+			return $state;
+		}
+		$acc = $state['acc'] ?? ['source' => 0, 'target' => 0, 'note' => ''];
+		$acc['source'] += $result['source'];
+		$acc['target'] += $result['target'];
+		$acc['note'] = $result['note'] !== '' ? $result['note'] : $acc['note'];
+		array_push($state['report']['warnings'], ...$result['warnings']);
+
+		if ($result['next'] !== null) {
+			$state['acc'] = $acc;
+			$state['cursor'] = $result['next'];
+			return $state;
+		}
+
+		$state['report']['rows'][] = ['label' => $label, 'source' => $acc['source'], 'target' => $acc['target'], 'note' => $acc['note']];
+		$state['report']['log'][] = sprintf(_AM_IMFORUM_IMPORT_LOG_STEP, $label, $acc['target']);
+		$state['acc'] = null;
+		$state['cursor'] = 0;
+		$state['step']++;
+		if ($state['step'] < count($steps)) {
+			$state['label'] = $steps[$state['step']][0];
+			return $state;
 		}
 
 		// the counters of the old data are not taken over: they are recounted from the copied rows
@@ -167,11 +206,60 @@ class mod_imforum_Importer {
 			&& icms_getModuleHandler('forum', IMFORUM_DIRNAME)->synchroniseAll();
 		$this->keepPendingReferences();
 		if (!$ok) {
-			$report['errors'][] = _AM_IMFORUM_RECOUNT_ERROR;
+			$state['report']['errors'][] = _AM_IMFORUM_RECOUNT_ERROR;
 		}
-		$report['log'][] = _AM_IMFORUM_IMPORT_LOG_RECOUNTED;
-		$report['ok'] = !$report['errors'];
-		return $report;
+		$state['report']['log'][] = _AM_IMFORUM_IMPORT_LOG_RECOUNTED;
+		$state['report']['ok'] = !$state['report']['errors'];
+		$state['done'] = true;
+		$state['label'] = '';
+		return $state;
+	}
+
+	/**
+	 * How far a stepped import is, as a whole number from 0 to 100
+	 *
+	 * @param array{done: bool, step: int, steps: int} $state
+	 */
+	public static function percent(array $state): int {
+		return $state['done'] ? 100 : (int) floor(100 * $state['step'] / max(1, $state['steps']));
+	}
+
+	/**
+	 * The steps of the import in order; each takes the cursor of its chunk and says where to go on (null: finished)
+	 *
+	 * @return list<array{0: string, 1: callable(int): array{source: int, target: int, note: string, warnings: list<string>, next: int|null}}>
+	 */
+	private function steps(int $oldMid, int $newMid): array {
+		$whole = fn (callable $copy): callable => function (int $cursor) use ($copy): array {
+			return $copy() + ['next' => null];
+		};
+		return [
+			[_AM_IMFORUM_IMPORT_CATEGORIES, $whole(fn (): array => $this->copyCategories())],
+			[_AM_IMFORUM_IMPORT_FORUMS, $whole(fn (): array => $this->copyForums())],
+			[_AM_IMFORUM_IMPORT_MODERATORS, $whole(fn (): array => $this->copyModerators())],
+			[_AM_IMFORUM_IMPORT_TOPICS, fn (int $cursor): array => $this->copyTopics($cursor)],
+			[_AM_IMFORUM_IMPORT_POSTS, fn (int $cursor): array => $this->copyPosts($cursor)],
+			[_AM_IMFORUM_IMPORT_EDITS, fn (int $cursor): array => $this->copyEdits($cursor)],
+			[_AM_IMFORUM_IMPORT_ATTACHMENTS, $whole(fn (): array => $this->copyAttachments())],
+			[_AM_IMFORUM_IMPORT_REPORTS, $whole(fn (): array => $this->copyReports())],
+			[_AM_IMFORUM_IMPORT_SUSPENSIONS, $whole(fn (): array => $this->copySuspensions())],
+			[_AM_IMFORUM_IMPORT_READMARKS, $whole(fn (): array => $this->copyReadmarks())],
+			[_AM_IMFORUM_IMPORT_DIGESTS, $whole(fn (): array => $this->copyDigests())],
+			[_AM_IMFORUM_IMPORT_ARCHIVE, $whole(fn (): array => $this->copyArchive())],
+			[_AM_IMFORUM_IMPORT_PERMISSIONS, $whole(fn (): array => $this->copyPermissions($oldMid, $newMid))],
+			[_AM_IMFORUM_IMPORT_NOTIFICATIONS, $whole(fn (): array => $this->copyNotifications($oldMid, $newMid))],
+			[_AM_IMFORUM_IMPORT_SETTINGS, $whole(fn (): array => $this->copySettings($oldMid, $newMid))],
+			[_AM_IMFORUM_IMPORT_TEMPLATE, $whole(fn (): array => $this->copyTemplate())],
+			[_AM_IMFORUM_IMPORT_FILES, fn (int $cursor): array => $this->copyFiles($cursor)],
+		];
+	}
+
+	/**
+	 * The highest id of the next chunk of a table, or null when nothing is left
+	 */
+	private function chunkEnd(string $table, string $column, int $from): ?int {
+		$end = mod_imforum_Db::row("SELECT MAX($column) FROM (SELECT $column FROM $table WHERE $column > ? ORDER BY $column LIMIT " . $this->chunk . ') c', [$from]);
+		return isset($end[0]) ? (int) $end[0] : null;
 	}
 
 	/**
@@ -495,59 +583,70 @@ class mod_imforum_Importer {
 		return self::result(count($pairs), count($pairs));
 	}
 
-	/** @return array{source: int, target: int, note: string, warnings: list<string>} */
-	private function copyTopics(): array {
+	/** @return array{source: int, target: int, note: string, warnings: list<string>, next: int|null} */
+	private function copyTopics(int $from): array {
+		$table = $this->src('topics');
+		$end = $this->chunkEnd($table, 'topic_id', $from);
+		if ($end === null) {
+			return self::result(0, 0, _AM_IMFORUM_IMPORT_NOTE_DROPPED) + ['next' => null];
+		}
 		$n = $this->write('INSERT INTO ' . mod_imforum_Db::table('topic')
 			. ' (topic_id, forum_id, topic_title, topic_subject, topic_poster, poster_name, topic_time, topic_views, topic_status, topic_sticky, topic_digest, digest_time, approved, topic_replies, topic_first_post_id, topic_last_post_id, meta_keywords, meta_description, short_url)'
 			. ' SELECT topic_id, forum_id, ' . $this->text('topic_title') . ', topic_subject, topic_poster, ' . $this->text('poster_name')
-			. ', topic_time, topic_views, topic_status, topic_sticky, topic_digest, digest_time, IF(approved > 0, 1, 0), topic_replies, 0, topic_last_post_id, \'\', \'\', \'\' FROM ' . $this->src('topics'));
-		return self::result(mod_imforum_Db::value('SELECT COUNT(*) FROM ' . $this->src('topics')), (int) $n, _AM_IMFORUM_IMPORT_NOTE_DROPPED);
+			. ', topic_time, topic_views, topic_status, topic_sticky, topic_digest, digest_time, IF(approved > 0, 1, 0), topic_replies, 0, topic_last_post_id, \'\', \'\', \'\' FROM ' . $table
+			. ' WHERE topic_id > ? AND topic_id <= ?', [$from, $end]);
+		$count = mod_imforum_Db::value("SELECT COUNT(*) FROM $table WHERE topic_id > ? AND topic_id <= ?", [$from, $end]);
+		return self::result($count, $n, _AM_IMFORUM_IMPORT_NOTE_DROPPED) + ['next' => $end];
 	}
 
-	/** @return array{source: int, target: int, note: string, warnings: list<string>} */
-	private function copyPosts(): array {
+	/** @return array{source: int, target: int, note: string, warnings: list<string>, next: int|null} */
+	private function copyPosts(int $from): array {
 		$p = $this->src('posts');
+		$end = $this->chunkEnd($p, 'post_id', $from);
+		if ($end === null) {
+			return self::result(0, 0, _AM_IMFORUM_IMPORT_NOTE_MERGED_TEXT) + ['next' => null];
+		}
 		$n = $this->write('INSERT INTO ' . mod_imforum_Db::table('post')
 			. ' (post_id, topic_id, forum_id, pid, uid, poster_name, poster_ip, post_time, subject, post_text, post_edit, icon, attachsig, approved, post_karma, require_reply, dohtml, dosmiley, doxcode, doimage, dobr)'
 			. ' SELECT p.post_id, p.topic_id, p.forum_id, p.pid, p.uid, ' . $this->text('p.poster_name')
 			. ", IF(p.poster_ip = 0, '', INET_NTOA(IF(p.poster_ip < 0, p.poster_ip + 4294967296, p.poster_ip))), p.post_time, " . $this->text('p.subject')
 			. ', COALESCE(' . $this->text('t.post_text') . ", ''), '', p.icon, p.attachsig, IF(p.approved > 0, 1, 0), p.post_karma, p.require_reply, p.dohtml, p.dosmiley, p.doxcode, p.doimage, p.dobr"
-			. " FROM $p p LEFT JOIN " . $this->src('posts_text') . ' t ON t.post_id = p.post_id');
-		return self::result(mod_imforum_Db::value("SELECT COUNT(*) FROM $p"), (int) $n, _AM_IMFORUM_IMPORT_NOTE_MERGED_TEXT);
+			. " FROM $p p LEFT JOIN " . $this->src('posts_text') . ' t ON t.post_id = p.post_id WHERE p.post_id > ? AND p.post_id <= ?', [$from, $end]);
+		$count = mod_imforum_Db::value("SELECT COUNT(*) FROM $p WHERE post_id > ? AND post_id <= ?", [$from, $end]);
+		return self::result($count, $n, _AM_IMFORUM_IMPORT_NOTE_MERGED_TEXT) + ['next' => $end];
 	}
 
 	/**
 	 * iForum keeps the edits as a base64 encoded serialized list of name and time; imforum as a JSON list
 	 *
-	 * @return array{source: int, target: int, note: string, warnings: list<string>}
+	 * @return array{source: int, target: int, note: string, warnings: list<string>, next: int|null}
 	 */
-	private function copyEdits(): array {
+	private function copyEdits(int $from): array {
 		$found = $converted = 0;
-		$last = 0;
-		do {
-			$rows = mod_imforum_Db::rows('SELECT post_id, post_edit FROM ' . $this->src('posts_text') . " WHERE post_edit IS NOT NULL AND post_edit <> '' AND post_id > ? ORDER BY post_id LIMIT " . self::BATCH, [$last]);
-			foreach ($rows as $row) {
-				$last = (int) $row[0];
-				$found++;
-				$raw = base64_decode((string) $row[1], true);
-				$list = $raw === false ? false : @unserialize($raw, ['allowed_classes' => false]);
-				if (!is_array($list)) {
-					continue;
-				}
-				$edits = [];
-				foreach ($list as $edit) {
-					if (is_array($edit) && isset($edit['edit_time'])) {
-						$name = (string) ($edit['edit_user'] ?? '');
-						$edits[] = ['uid' => 0, 'name' => self::asUtf8($name), 'time' => (int) $edit['edit_time']];
-					}
-				}
-				if ($edits && mod_imforum_Db::ok('UPDATE ' . mod_imforum_Db::table('post') . ' SET post_edit = ? WHERE post_id = ?', [json_encode($edits, JSON_UNESCAPED_UNICODE), $last])) {
-					$converted++;
+		$last = $from;
+		$rows = mod_imforum_Db::rows('SELECT post_id, post_edit FROM ' . $this->src('posts_text') . " WHERE post_edit IS NOT NULL AND post_edit <> '' AND post_id > ? ORDER BY post_id LIMIT " . $this->chunk, [$from]);
+		foreach ($rows as $row) {
+			$last = (int) $row[0];
+			$found++;
+			$raw = base64_decode((string) $row[1], true);
+			$list = $raw === false ? false : @unserialize($raw, ['allowed_classes' => false]);
+			if (!is_array($list)) {
+				continue;
+			}
+			$edits = [];
+			foreach ($list as $edit) {
+				if (is_array($edit) && isset($edit['edit_time'])) {
+					$name = (string) ($edit['edit_user'] ?? '');
+					$edits[] = ['uid' => 0, 'name' => self::asUtf8($name), 'time' => (int) $edit['edit_time']];
 				}
 			}
-		} while (count($rows) === self::BATCH);
+			if ($edits && mod_imforum_Db::ok('UPDATE ' . mod_imforum_Db::table('post') . ' SET post_edit = ? WHERE post_id = ?', [json_encode($edits, JSON_UNESCAPED_UNICODE), $last])) {
+				$converted++;
+			}
+		}
 
-		return self::result($found, $converted, '', $found > $converted ? [sprintf(_AM_IMFORUM_IMPORT_WARN_EDITS, $found - $converted)] : []);
+		return self::result($found, $converted, '', $found > $converted ? [sprintf(_AM_IMFORUM_IMPORT_WARN_EDITS, $found - $converted)] : [])
+			+ ['next' => count($rows) === $this->chunk ? $last : null];
 	}
 
 	/**
@@ -813,23 +912,24 @@ class mod_imforum_Importer {
 	/**
 	 * Copy the files of the attachments next to the other uploads, the sizes come from the copies
 	 *
-	 * @return array{source: int, target: int, note: string, warnings: list<string>}
+	 * @return array{source: int, target: int, note: string, warnings: list<string>, next: int|null}
 	 */
-	private function copyFiles(): array {
+	private function copyFiles(int $offset): array {
 		$from = $this->sourceUploadPath();
-		$copied = $total = 0;
+		$total = 0;
 		$missing = [];
 		if (!imforum_create_upload_folder()) {
-			return self::result(0, 0, '', [_AM_IMFORUM_IMPORT_ERR_UPLOAD_FOLDER]);
+			return self::result(0, 0, '', [_AM_IMFORUM_IMPORT_ERR_UPLOAD_FOLDER]) + ['next' => null];
 		}
 		$attachments = mod_imforum_Db::table('attachment');
-		foreach (mod_imforum_Db::rows("SELECT DISTINCT name_saved FROM $attachments") as $row) {
+		$rows = mod_imforum_Db::rows("SELECT DISTINCT name_saved FROM $attachments ORDER BY name_saved LIMIT " . $this->chunk . ' OFFSET ' . $offset);
+		foreach ($rows as $row) {
 			$name = (string) $row[0];
 			$total++;
 			$source = $from . $name;
 			$target = IMFORUM_UPLOAD_PATH . $name;
-			if (!is_file($target) && is_file($source) && @copy($source, $target)) {
-				$copied++;
+			if (!is_file($target) && is_file($source)) {
+				@copy($source, $target);
 			}
 			if (is_file($target)) {
 				mod_imforum_Db::ok("UPDATE $attachments SET filesize = ? WHERE name_saved = ?", [(int) filesize($target), $name]);
@@ -837,7 +937,8 @@ class mod_imforum_Importer {
 				$missing[] = $name;
 			}
 		}
-		return self::result($total, $total - count($missing), '', $missing ? [sprintf(_AM_IMFORUM_IMPORT_WARN_FILES, count($missing), implode(', ', array_slice($missing, 0, 10)))] : []);
+		return self::result($total, $total - count($missing), '', $missing ? [sprintf(_AM_IMFORUM_IMPORT_WARN_FILES, count($missing), implode(', ', array_slice($missing, 0, 10)))] : [])
+			+ ['next' => count($rows) === $this->chunk ? $offset + $this->chunk : null];
 	}
 
 	/**

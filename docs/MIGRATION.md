@@ -12,7 +12,7 @@ imforum runs next to iForum while you import, so the old forum keeps working unt
 
 1. Copy the folder `modules/imforum` of the release to your site and install it in System > Modules. Leave iForum installed.
 2. Open imforum > Import and press **Check**. It writes nothing. Fix what it reports (missing attachment files are warnings, missing tables are errors).
-3. Press **Import**. Every run first empties the imforum tables, so an interrupted run is simply repeated. All ids stay the same.
+3. Press **Import**. The import runs in small steps with a progress bar; keep the page open until it says it has finished. If the connection drops or a step fails, press **Resume** on the import page to go on from where it stopped, or start the import again: every run first empties the imforum tables. All ids stay the same.
 4. Press **Verify**. It compares row counts, posts per forum and per topic, a checksum of 200 random posts, the rights and the files.
 5. Walk through the forum as a member and as a guest. Posts, forums and attachments have the same ids as before.
 6. Set up the old addresses (next section), then uninstall iForum.

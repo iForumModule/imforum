@@ -186,6 +186,29 @@ function imforum_import_report_html(array $report): string {
 }
 
 /**
+ * The progress bar of a stepped import and the script that drives it
+ *
+ * The script posts op=step until the answer says done; every answer brings the next
+ * security token. When a request fails the bar stops and offers to resume from the
+ * state kept in the session.
+ *
+ * @param array{percent?: int, label?: string, step?: int, steps?: int, done?: bool} $state
+ */
+function imforum_import_progress_html(array $state, string $url, string $token, string $tokenField): string {
+	$e = static fn ($text): string => htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8');
+	$percent = empty($state['done']) ? (int) floor(100 * ($state['step'] ?? 0) / max(1, $state['steps'] ?? 1)) : 100;
+	$config = json_encode(['url' => $url, 'token' => $token, 'field' => $tokenField, 'failed' => _AM_IMFORUM_IMPORT_STEP_FAILED]);
+	return '<div id="imforum-import" data-config="' . $e($config) . '">'
+		. '<p><progress id="imforum-import-bar" max="100" value="' . $percent . '" style="width:60%"></progress> '
+		. '<span id="imforum-import-percent">' . $percent . '%</span></p>'
+		. '<p id="imforum-import-label">' . $e($state['label'] ?? '') . '</p>'
+		. '<p id="imforum-import-error" class="errorMsg" style="display:none"></p>'
+		. '<p id="imforum-import-retry" style="display:none"><a href="' . $e($url . '?op=resume') . '">' . $e(_AM_IMFORUM_IMPORT_RESUME) . '</a></p>'
+		. '<noscript><p class="errorMsg">' . $e(_AM_IMFORUM_IMPORT_NEEDS_JS) . '</p></noscript></div>'
+		. '<script src="' . $e(IMFORUM_URL . 'assets/js/import.js') . '"></script>';
+}
+
+/**
  * The hierarchy of categories, forums and subforums as nested, collapsible lists
  *
  * Each category lists its top level forums; a forum lists its subforums, to
