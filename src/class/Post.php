@@ -117,6 +117,17 @@ class mod_imforum_Post extends icms_ipf_Object {
 	private function getFormattedText(): string {
 		$text = (string) $this->getVar('post_text', 'n');
 		if ((int) $this->getVar('dohtml', 'e') === 1) {
+			// iForum posts keep their switches next to HTML: line breaks, smileys and BBCode still apply
+			// (posts from an editor have dobr off, so their markup is left as it is)
+			if ((int) $this->getVar('dosmiley', 'e') === 1) {
+				$text = (string) icms_core_DataFilter::smiley($text);
+			}
+			if ((int) $this->getVar('doxcode', 'e') === 1) {
+				$text = (string) icms_core_DataFilter::codeDecode($text, (int) $this->getVar('doimage', 'e') === 1 ? 1 : 0);
+			}
+			if ((int) $this->getVar('dobr', 'e') === 1) {
+				$text = (string) icms_core_DataFilter::nl2Br($text);
+			}
 			return (string) icms_core_DataFilter::checkVar($text, 'html', 'output');
 		}
 		return (string) icms_core_DataFilter::filterTextareaDisplay(
