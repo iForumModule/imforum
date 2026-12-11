@@ -120,7 +120,7 @@ function imforum_admin_menu(int $menuIndex, string $title): void {
  * @param int $menuIndex position of the page in admin/menu.php
  * @param string|Closure(): string $content
  */
-function imforum_admin_page(int $menuIndex, string $title, string|Closure $content, string $intro = ''): void {
+function imforum_admin_page(int $menuIndex, string $title, $content, string $intro = ''): void {
 	global $icmsAdminTpl;
 
 	icms_cp_header();
