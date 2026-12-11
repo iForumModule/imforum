@@ -39,7 +39,8 @@ $xml = static fn (string $text): string => htmlspecialchars(preg_replace('/[\x00
 $site = (string) ($GLOBALS['icmsConfig']['sitename'] ?? '');
 $feedTitle = $site . ' - ' . _MD_IMFORUM_TITLE;
 if ($forumId > 0 && count($forumIds) === 1) {
-	$feedTitle .= ' - ' . (string) $permissions->getForum($forumId)?->getVar('forum_name', 'n');
+	$feedForum = $permissions->getForum($forumId);
+	$feedTitle .= ' - ' . ($feedForum !== null ? (string) $feedForum->getVar('forum_name', 'n') : '');
 }
 
 $items = '';

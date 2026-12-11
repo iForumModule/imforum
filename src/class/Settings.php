@@ -38,7 +38,10 @@ class mod_imforum_Settings {
 	/** @var array<string, mixed>|null */
 	private static ?array $values = null;
 
-	public static function get(string $name): mixed {
+	/**
+	 * @return int|string|null the stored value, else the default; null for an unknown name
+	 */
+	public static function get(string $name) {
 		if (self::$values === null) {
 			self::$values = self::DEFAULTS;
 			$module = icms::handler('icms_module')->getByDirname(IMFORUM_DIRNAME);

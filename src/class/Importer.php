@@ -74,12 +74,18 @@ class mod_imforum_Importer {
 	/** Preferences that carry over under the same name */
 	private const SAME_SETTINGS = ['topics_per_page', 'posts_per_page', 'quickreply_enabled', 'edit_timelimit', 'disclaimer'];
 
+	private string $encoding;
+
+	private string $sourceDirname;
+
 	private int $now;
 
 	/** @var array<string, bool> */
 	private array $present = [];
 
-	public function __construct(private string $encoding = self::ENCODING_AS_IS, ?int $now = null, private string $sourceDirname = self::SOURCE_DIRNAME) {
+	public function __construct(string $encoding = self::ENCODING_AS_IS, ?int $now = null, string $sourceDirname = self::SOURCE_DIRNAME) {
+		$this->encoding = $encoding;
+		$this->sourceDirname = $sourceDirname;
 		if (function_exists('icms_loadLanguageFile')) {
 			icms_loadLanguageFile(IMFORUM_DIRNAME, 'admin');
 		}
@@ -325,7 +331,7 @@ class mod_imforum_Importer {
 		}
 		foreach (self::TARGETS as $item) {
 			$collation = (string) (mod_imforum_Db::row('SELECT TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?', [mod_imforum_Db::table($item)])[0] ?? '');
-			if ($collation !== '' && !str_starts_with($collation, 'utf8mb4')) {
+			if ($collation !== '' && strncmp($collation, 'utf8mb4', 7) !== 0) {
 				$report['errors'][] = sprintf(_AM_IMFORUM_IMPORT_ERR_CHARSET, mod_imforum_Db::table($item), $collation);
 			}
 		}
@@ -393,7 +399,7 @@ class mod_imforum_Importer {
 
 		$charset = (string) (mod_imforum_Db::row('SELECT CHARACTER_SET_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?', [$this->src('posts_text'), 'post_text'])[0] ?? '');
 		$report['rows'][] = ['label' => _AM_IMFORUM_IMPORT_CHARSET, 'source' => $charset, 'target' => 'utf8mb4', 'note' => $this->encoding === self::ENCODING_UTF8_BYTES ? _AM_IMFORUM_IMPORT_NOTE_BYTES : ''];
-		if ($this->encoding === self::ENCODING_AS_IS && $charset !== '' && !str_starts_with($charset, 'utf8')) {
+		if ($this->encoding === self::ENCODING_AS_IS && $charset !== '' && strncmp($charset, 'utf8', 4) !== 0) {
 			$suspect = mod_imforum_Db::value('SELECT COUNT(*) FROM ' . $this->src('posts_text') . ' WHERE LOCATE(UNHEX(?), CAST(post_text AS BINARY)) > 0', ['C3']);
 			if ($suspect > 0) {
 				$report['warnings'][] = sprintf(_AM_IMFORUM_IMPORT_WARN_ENCODING, $charset, $suspect);
@@ -721,11 +727,12 @@ class mod_imforum_Importer {
 		$table = $this->core('xoopsnotifications');
 		foreach (self::NOTIFICATIONS as [$category, $event, $kind]) {
 			$total += mod_imforum_Db::value("SELECT COUNT(*) FROM $table WHERE not_modid = ? AND not_category = ? AND not_event = ?", [$oldMid, $category, $event]);
-			$join = match ($kind) {
-				'topic' => ' JOIN ' . mod_imforum_Db::table('topic') . ' i ON i.topic_id = n.not_itemid',
-				'forum' => ' JOIN ' . mod_imforum_Db::table('forum') . ' i ON i.forum_id = n.not_itemid',
-				default => '',
-			};
+			$join = '';
+			if ($kind === 'topic') {
+				$join = ' JOIN ' . mod_imforum_Db::table('topic') . ' i ON i.topic_id = n.not_itemid';
+			} elseif ($kind === 'forum') {
+				$join = ' JOIN ' . mod_imforum_Db::table('forum') . ' i ON i.forum_id = n.not_itemid';
+			}
 			$n += $this->write("INSERT INTO $table (not_modid, not_itemid, not_category, not_event, not_uid, not_mode)"
 				. " SELECT $newMid, n.not_itemid, n.not_category, n.not_event, n.not_uid, n.not_mode FROM $table n$join"
 				. ' WHERE n.not_modid = ? AND n.not_category = ? AND n.not_event = ?', [$oldMid, $category, $event]);
@@ -787,7 +794,7 @@ class mod_imforum_Importer {
 	 */
 	private function copyTemplate(): array {
 		$file = XOOPS_CACHE_PATH . '/' . $this->sourceDirname . '_perm_template.php';
-		$template = is_file($file) ? (static fn (string $path): mixed => @include $path)($file) : null;
+		$template = is_file($file) ? (static fn (string $path) => @include $path)($file) : null;
 		if (!is_array($template)) {
 			return self::result(0, 0, _AM_IMFORUM_IMPORT_NOTE_ABSENT);
 		}
@@ -881,7 +888,7 @@ class mod_imforum_Importer {
 	private function sourceUploadPath(): string {
 		$config = mod_imforum_Db::row('SELECT conf_value FROM ' . $this->core('config') . ' WHERE conf_modid = ? AND conf_name = ?', [$this->moduleId($this->sourceDirname), 'dir_attachments']);
 		$folder = trim((string) ($config[0] ?? ''), '/\\');
-		if ($folder === '' || str_contains($folder, '..')) {
+		if ($folder === '' || strpos($folder, '..') !== false) {
 			$folder = 'uploads/' . $this->sourceDirname;
 		}
 		return ICMS_ROOT_PATH . '/' . $folder . '/';
@@ -945,7 +952,7 @@ class mod_imforum_Importer {
 	 * Names that stay inside the upload folder
 	 */
 	private static function isSafeName(string $name): bool {
-		return preg_match('/^[A-Za-z0-9][A-Za-z0-9_.-]{0,254}$/', $name) === 1 && !str_contains($name, '..');
+		return preg_match('/^[A-Za-z0-9][A-Za-z0-9_.-]{0,254}$/', $name) === 1 && strpos($name, '..') === false;
 	}
 
 	private function src(string $table): string {

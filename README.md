@@ -13,7 +13,7 @@ Status: phase 9 (hierarchy page), module version 1.0.0 Alpha 9.
 ## Requirements
 
 - ImpressCMS 2.0
-- PHP 8.2 to 8.5
+- PHP 7.4 to 8.5 (the range ImpressCMS 2.0 supports; the module code uses no PHP 8 only syntax, types or functions). Running the tests needs PHP 8.2 or newer.
 - MySQL 5.5.3 or newer (utf8mb4); any storage engine, imforum does not rely on transactions or foreign keys
 
 ## Installation

@@ -149,7 +149,7 @@ function imforum_form_add(icms_form_Base $form, icms_form_Element $element, bool
  * @param array{ok: bool, errors: list<string>, warnings: list<string>, rows: list<array{label: string, source: int|string, target: int|string, note: string}>, log: list<string>} $report
  */
 function imforum_import_report_html(array $report): string {
-	$e = static fn (mixed $text): string => htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8');
+	$e = static fn ($text): string => htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8');
 	$html = '';
 	if ($report['errors']) {
 		$html .= '<div class="errorMsg"><strong>' . $e(_AM_IMFORUM_IMPORT_RESULT_ERRORS) . '</strong><ul>';
@@ -204,7 +204,7 @@ function imforum_import_report_html(array $report): string {
  * @param string $tokenField name of the form field the core reads the token from
  */
 function imforum_admin_tree_html(array $categories, array $forums, string $moveUrl = '', string $token = '', string $tokenField = 'XOOPS_TOKEN_REQUEST'): string {
-	$e = static fn (mixed $text): string => htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8');
+	$e = static fn ($text): string => htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8');
 
 	$byId = [];
 	foreach ($forums as $forum) {

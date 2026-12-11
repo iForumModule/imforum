@@ -1,0 +1,8 @@
+# Checks the module against the oldest PHP that ImpressCMS 2.0 supports (7.4):
+# PHPStan reports PHP 8 only types and syntax (mixed, union types, match, promoted properties, never, nullsafe).
+# `php -l` cannot do this, a type such as `mixed` is a valid class name on 7.4 and only fails when the method runs.
+includes:
+    - phpstan.neon.dist
+
+parameters:
+    phpVersion: 70400

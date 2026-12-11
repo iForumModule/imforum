@@ -49,12 +49,15 @@ if ($forum === null || ($mode !== 'new' && $topic === null) || ($mode === 'delet
 	exit;
 }
 
-$allowed = match ($mode) {
-	'new' => $permissions->canStartTopic($forum),
-	'reply' => $permissions->canReply($forum, $topic),
-	'edit' => $permissions->canEdit($forum, $topic, $post),
-	default => $permissions->canDelete($forum, $topic, $post),
-};
+if ($mode === 'new') {
+	$allowed = $permissions->canStartTopic($forum);
+} elseif ($mode === 'reply') {
+	$allowed = $permissions->canReply($forum, $topic);
+} elseif ($mode === 'edit') {
+	$allowed = $permissions->canEdit($forum, $topic, $post);
+} else {
+	$allowed = $permissions->canDelete($forum, $topic, $post);
+}
 if (!$allowed) {
 	if ($permissions->getUid() === 0) {
 		redirect_header(ICMS_URL . '/user.php?xoops_redirect=' . rawurlencode($_SERVER['REQUEST_URI'] ?? ''), 3, _NOPERM);
@@ -163,12 +166,12 @@ for ($parent = $forumId, $guard = 0; $parent > 0 && $guard < 10; $guard++) {
 if ($topic !== null) {
 	$trail[] = [$topic->getVar('topic_title', 'n'), mod_imforum_View::url('topic', ['topic' => (int) $topic->id()])];
 }
-$trail[] = [match ($mode) {
+$modeCaptions = [
 	'new' => _MD_IMFORUM_NEW_TOPIC,
 	'reply' => _MD_IMFORUM_REPLY,
 	'edit' => _MD_IMFORUM_EDIT,
-	default => _MD_IMFORUM_DELETE,
-}];
+];
+$trail[] = [$modeCaptions[$mode] ?? _MD_IMFORUM_DELETE];
 
 $icmsTpl->assign('imforum_breadcrumb', mod_imforum_View::breadcrumb($trail));
 $icmsTpl->assign('imforum_mode', $mode);

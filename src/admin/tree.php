@@ -21,7 +21,7 @@ $tokenField = (defined('_TOKEN') ? _TOKEN : 'XOOPS_TOKEN') . '_REQUEST';
 
 if (strtolower((string) ($_POST['op'] ?? '')) === 'move') {
 	// Called by assets/js/tree.js: answers in JSON and hands out a fresh token
-	$respond = static function (bool $ok, string $message = '') use ($tokenField): never {
+	$respond = static function (bool $ok, string $message = '') use ($tokenField) {
 		header('Content-Type: application/json; charset=UTF-8');
 		echo json_encode(['ok' => $ok, 'message' => $message, 'token' => icms::$security->createToken(), 'field' => $tokenField]);
 		exit;
@@ -32,11 +32,13 @@ if (strtolower((string) ($_POST['op'] ?? '')) === 'move') {
 	}
 	$id = imforum_admin_int('id');
 	$before = imforum_admin_int('before');
-	$moved = match ((string) ($_POST['type'] ?? '')) {
-		'category' => $id > 0 && mod_imforum_TreeLayout::moveCategory($id, $before),
-		'forum' => $id > 0 && mod_imforum_TreeLayout::moveForum($id, imforum_admin_int('parent'), imforum_admin_int('category'), $before),
-		default => false,
-	};
+	$type = (string) ($_POST['type'] ?? '');
+	$moved = false;
+	if ($type === 'category') {
+		$moved = $id > 0 && mod_imforum_TreeLayout::moveCategory($id, $before);
+	} elseif ($type === 'forum') {
+		$moved = $id > 0 && mod_imforum_TreeLayout::moveForum($id, imforum_admin_int('parent'), imforum_admin_int('category'), $before);
+	}
 	if (!$moved) {
 		http_response_code(400);
 		$respond(false, _AM_IMFORUM_TREE_SAVE_FAILED);
