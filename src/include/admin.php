@@ -184,3 +184,121 @@ function imforum_import_report_html(array $report): string {
 	}
 	return $html;
 }
+
+/**
+ * The hierarchy of categories, forums and subforums as nested, collapsible lists
+ *
+ * Each category lists its top level forums; a forum lists its subforums, to
+ * any depth. A forum whose parent does not exist counts as top level, a forum
+ * of a category that does not exist goes under a group of its own, and a
+ * loop in the parent links is cut instead of followed. Every text is escaped.
+ *
+ * Each node is a <details> element, so the browser does the collapsing. The
+ * nodes carry data-type and data-id for assets/js/tree.js, which handles
+ * drag and drop when $moveUrl is given.
+ *
+ * @param list<array{id: int, title: string, url: string}> $categories in display order
+ * @param list<array{id: int, cat_id: int, parent: int, name: string, url: string, active: bool, topics: int, posts: int}> $forums in display order
+ * @param string $moveUrl where the script posts the new order; empty for a plain, read-only tree
+ * @param string $token security token for that post
+ * @param string $tokenField name of the form field the core reads the token from
+ */
+function imforum_admin_tree_html(array $categories, array $forums, string $moveUrl = '', string $token = '', string $tokenField = 'XOOPS_TOKEN_REQUEST'): string {
+	$e = static fn (mixed $text): string => htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8');
+
+	$byId = [];
+	foreach ($forums as $forum) {
+		$byId[$forum['id']] = $forum;
+	}
+	// children per parent, top level forums per category
+	$children = [];
+	$roots = [];
+	foreach ($forums as $forum) {
+		if ($forum['parent'] > 0 && $forum['parent'] !== $forum['id'] && isset($byId[$forum['parent']])) {
+			$children[$forum['parent']][] = $forum;
+		} else {
+			$roots[$forum['cat_id']][] = $forum;
+		}
+	}
+
+	$known = [];
+	foreach ($categories as $category) {
+		$known[$category['id']] = true;
+	}
+
+	$seen = [];
+	$list = static function (array $items) use (&$list, &$seen, $children, $e): string {
+		$html = '';
+		foreach ($items as $forum) {
+			if (isset($seen[$forum['id']])) {
+				continue;
+			}
+			$seen[$forum['id']] = true;
+			$sub = $list($children[$forum['id']] ?? []);
+			$html .= '<li class="imforum-tree-forum' . ($forum['active'] ? '' : ' imforum-tree-inactive') . ($sub === '' ? ' imforum-tree-leaf' : '') . '" data-type="forum" data-id="' . (int) $forum['id'] . '">'
+				. '<details open><summary>'
+				. '<a href="' . $e($forum['url']) . '">' . $e($forum['name']) . '</a>'
+				. ' <span class="imforum-tree-meta">'
+				. $e(sprintf(_AM_IMFORUM_TREE_COUNTS, $forum['topics'], $forum['posts']))
+				. ($forum['active'] ? '' : ' &middot; ' . $e(_AM_IMFORUM_TREE_INACTIVE))
+				. '</span></summary><ul>' . $sub . '</ul></details></li>';
+		}
+		return $html;
+	};
+
+	$movable = $moveUrl !== '';
+	$html = '<style>'
+		. '.imforum-tree,.imforum-tree ul{list-style:none;margin:0;padding-left:1.5em}'
+		. '.imforum-tree{padding-left:0}'
+		. '.imforum-tree li{margin:.25em 0;padding-left:.5em;border-left:1px solid #bbb}'
+		. '.imforum-tree-category>details>summary{font-weight:bold;margin-top:.5em}'
+		. '.imforum-tree summary{cursor:pointer;padding:.15em .25em}'
+		. '.imforum-tree-leaf>details>summary{list-style:none;cursor:default}'
+		. '.imforum-tree-leaf>details>summary::-webkit-details-marker{display:none}'
+		. '.imforum-tree-meta{color:#777;font-size:.9em;font-weight:normal}'
+		. '.imforum-tree-inactive>details>summary>a{text-decoration:line-through}'
+		. '.imforum-tree-tools{margin:0 0 .75em}'
+		. '.imforum-tree-dragging{opacity:.4}'
+		. '.imforum-tree-before>details>summary{box-shadow:0 -2px 0 #36c}'
+		. '.imforum-tree-after>details>summary{box-shadow:0 2px 0 #36c}'
+		. '.imforum-tree-inside>details>summary{background:#dfe9ff}'
+		. '.imforum-tree-status{margin-left:.75em}'
+		. '</style>'
+		. '<p class="imforum-tree-tools"><button type="button" data-tree="expand">' . $e(_AM_IMFORUM_TREE_EXPAND) . '</button> '
+		. '<button type="button" data-tree="collapse">' . $e(_AM_IMFORUM_TREE_COLLAPSE) . '</button>'
+		. '<span class="imforum-tree-status" role="status"></span></p>'
+		. '<ul class="imforum-tree"'
+		. ($movable ? ' data-move-url="' . $e($moveUrl) . '" data-token="' . $e($token) . '" data-token-field="' . $e($tokenField) . '"'
+			. ' data-msg-saved="' . $e(_AM_IMFORUM_TREE_SAVED) . '" data-msg-failed="' . $e(_AM_IMFORUM_TREE_SAVE_FAILED) . '"' : '')
+		. '>';
+
+	foreach ($categories as $category) {
+		$html .= '<li class="imforum-tree-category" data-type="category" data-id="' . (int) $category['id'] . '"><details open><summary>'
+			. '<a href="' . $e($category['url']) . '">' . $e($category['title']) . '</a></summary><ul>'
+			. $list($roots[$category['id']] ?? []) . '</ul></details></li>';
+	}
+
+	// forums of a category that no longer exists
+	$lost = '';
+	foreach ($roots as $categoryId => $items) {
+		if (!isset($known[$categoryId])) {
+			$lost .= $list($items);
+		}
+	}
+	// whatever is left belongs to a loop of parents without a way in
+	$left = array_filter($forums, static fn (array $forum): bool => !isset($seen[$forum['id']]));
+	if ($left) {
+		$lost .= $list(array_values($left));
+	}
+	if ($lost !== '') {
+		$html .= '<li class="imforum-tree-category" data-type="orphans"><details open><summary>' . $e(_AM_IMFORUM_TREE_NO_CATEGORY) . '</summary><ul>' . $lost . '</ul></details></li>';
+	}
+
+	$html .= '</ul>';
+	if ($movable) {
+		$html .= '<script src="' . $e(IMFORUM_URL . 'assets/js/tree.js') . '"></script>';
+	} else {
+		$html .= '<script>document.querySelectorAll("[data-tree]").forEach(function(b){b.onclick=function(){document.querySelectorAll(".imforum-tree details").forEach(function(d){d.open=b.dataset.tree==="expand"})}})</script>';
+	}
+	return $html;
+}

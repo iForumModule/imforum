@@ -2,7 +2,7 @@
 
 Community forum module for ImpressCMS 2.0, built on the ImpressCMS Persistable Framework (IPF). imforum is the successor of iForum: same features, new code, and an importer that takes over the data of a running iForum installation.
 
-Status: phase 8 (migration), module version 1.0.0 Alpha 8. 
+Status: phase 9 (hierarchy page), module version 1.0.0 Alpha 9. 
 * Members start topics, reply (with a quick reply under the topic), quote, edit and delete their own posts, attach files and follow topics and forums by notification; guests can post where the group permissions allow it, behind a captcha.
 * Posts wait for a moderator when the group lacks forum_noapprove.
 * Moderators of a forum lock, pin and feature topics, move, merge and split them, delete topics, approve waiting posts, handle reports from members and suspend members, all from the front end through `moderate.php`; members report posts through `report.php`.

@@ -24,6 +24,7 @@ foreach ([
 	'archive' => _MI_IMFORUM_MENU_ARCHIVE,
 	'prune' => _MI_IMFORUM_MENU_PRUNE,
 	'import' => _MI_IMFORUM_MENU_IMPORT,
+	'tree' => _MI_IMFORUM_MENU_TREE,
 ] as $script => $title) {
 	$adminmenu[] = [
 		'title' => $title,
