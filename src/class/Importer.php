@@ -602,6 +602,8 @@ class mod_imforum_Importer {
 	/** @return array{source: int, target: int, note: string, warnings: list<string>, next: int|null} */
 	private function copyPosts(int $from): array {
 		$p = $this->src('posts');
+		// text from the editor of iForum is HTML even where dohtml says no; line breaks are then the markup's job
+		$html = '(p.dohtml = 1 OR COALESCE(t.post_text, \'\') REGEXP \'<(' . mod_imforum_Post::HTML_TAGS . ')([[:space:]][^>]*)?/?>\')';
 		$end = $this->chunkEnd($p, 'post_id', $from);
 		if ($end === null) {
 			return self::result(0, 0, _AM_IMFORUM_IMPORT_NOTE_MERGED_TEXT) + ['next' => null];
@@ -610,7 +612,7 @@ class mod_imforum_Importer {
 			. ' (post_id, topic_id, forum_id, pid, uid, poster_name, poster_ip, post_time, subject, post_text, post_edit, icon, attachsig, approved, post_karma, require_reply, dohtml, dosmiley, doxcode, doimage, dobr)'
 			. ' SELECT p.post_id, p.topic_id, p.forum_id, p.pid, p.uid, ' . $this->text('p.poster_name')
 			. ", IF(p.poster_ip = 0, '', INET_NTOA(IF(p.poster_ip < 0, p.poster_ip + 4294967296, p.poster_ip))), p.post_time, " . $this->text('p.subject')
-			. ', COALESCE(' . $this->text('t.post_text') . ", ''), '', p.icon, p.attachsig, IF(p.approved > 0, 1, 0), p.post_karma, p.require_reply, p.dohtml, p.dosmiley, p.doxcode, p.doimage, p.dobr"
+			. ', COALESCE(' . $this->text('t.post_text') . ", ''), '', p.icon, p.attachsig, IF(p.approved > 0, 1, 0), p.post_karma, p.require_reply, " . $html . ", p.dosmiley, p.doxcode, p.doimage, IF(" . $html . " = 1 AND p.dohtml = 0, 0, p.dobr)"
 			. " FROM $p p LEFT JOIN " . $this->src('posts_text') . ' t ON t.post_id = p.post_id WHERE p.post_id > ? AND p.post_id <= ?', [$from, $end]);
 		$count = mod_imforum_Db::value("SELECT COUNT(*) FROM $p WHERE post_id > ? AND post_id <= ?", [$from, $end]);
 		return self::result($count, $n, _AM_IMFORUM_IMPORT_NOTE_MERGED_TEXT) + ['next' => $end];

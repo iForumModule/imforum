@@ -111,12 +111,24 @@ class mod_imforum_Post extends icms_ipf_Object {
 		];
 	}
 
+	/** Tags that mark text as HTML; the same list drives the import (see Importer::copyPosts()) */
+	public const HTML_TAGS = 'p|br|div|blockquote|strong|em|ul|ol|li|span|table|h[1-6]|a|b|i|u|img|pre|code';
+
+	/**
+	 * Does the text hold real HTML markup?
+	 */
+	public static function looksLikeHtml(string $text): bool {
+		return preg_match('~<(?:' . self::HTML_TAGS . ')(?:\s[^>]*)?/?>~i', $text) === 1;
+	}
+
 	/**
 	 * The text as shown: HTML through the purifier, otherwise the text filter with the post's own switches
 	 */
 	private function getFormattedText(): string {
 		$text = (string) $this->getVar('post_text', 'n');
-		if ((int) $this->getVar('dohtml', 'e') === 1) {
+		$flagged = (int) $this->getVar('dohtml', 'e') === 1;
+		// iForum stored text from its editor as HTML without switching dohtml on: such text is HTML, not text with tags in it
+		if ($flagged || self::looksLikeHtml($text)) {
 			// iForum posts keep their switches next to HTML: line breaks, smileys and BBCode still apply
 			// (posts from an editor have dobr off, so their markup is left as it is)
 			if ((int) $this->getVar('dosmiley', 'e') === 1) {
@@ -125,7 +137,7 @@ class mod_imforum_Post extends icms_ipf_Object {
 			if ((int) $this->getVar('doxcode', 'e') === 1) {
 				$text = (string) icms_core_DataFilter::codeDecode($text, (int) $this->getVar('doimage', 'e') === 1 ? 1 : 0);
 			}
-			if ((int) $this->getVar('dobr', 'e') === 1) {
+			if ($flagged && (int) $this->getVar('dobr', 'e') === 1) {
 				$text = (string) icms_core_DataFilter::nl2Br($text);
 			}
 			return (string) icms_core_DataFilter::checkVar($text, 'html', 'output');
