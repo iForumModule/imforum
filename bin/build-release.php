@@ -21,7 +21,7 @@ if (!class_exists(ZipArchive::class)) {
 
 $root = dirname(__DIR__);
 
-/** Reads the module version, with spaces replaced by dashes (1.0.0 Alpha 8 -> 1.0.0-Alpha-8). */
+/** Reads the module version, with spaces replaced by dashes (1.0.0 Beta -> 1.0.0-Beta). */
 function readVersion(string $root): string
 {
     $source = file_get_contents($root . '/src/icms_version.php');
