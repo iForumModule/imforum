@@ -181,3 +181,4 @@ define('_AM_IMFORUM_STUB_ERR_MOVE', 'De oude map %s kon niet naar %s worden verp
 define('_AM_IMFORUM_STUB_ERR_COPY', 'Het stubbestand %s kon niet worden gekopieerd.');
 define('_AM_IMFORUM_STUB_LOG_MOVED', 'De oude iForum-map is verplaatst naar %s.');
 define('_AM_IMFORUM_STUB_LOG_COPIED', '%d stubbestanden gekopieerd naar modules/iforum.');
+define('_AM_IMFORUM_IMPORT_LAST_RESULT', 'Resultaat van de laatste import tonen');

@@ -181,3 +181,4 @@ define('_AM_IMFORUM_STUB_ERR_MOVE', 'The old folder %s could not be moved to %s.
 define('_AM_IMFORUM_STUB_ERR_COPY', 'The stub file %s could not be copied.');
 define('_AM_IMFORUM_STUB_LOG_MOVED', 'The old iForum folder was moved to %s.');
 define('_AM_IMFORUM_STUB_LOG_COPIED', '%d stub files copied to modules/iforum.');
+define('_AM_IMFORUM_IMPORT_LAST_RESULT', 'Show the result of the last import');

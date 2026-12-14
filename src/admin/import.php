@@ -21,9 +21,16 @@ $tokenField = (defined('_TOKEN') ? _TOKEN : 'XOOPS_TOKEN') . '_REQUEST';
 
 if (strtolower((string) ($_POST['op'] ?? '')) === 'step') {
 	// Called by the progress bar: one piece of the import per request, answered in JSON with a fresh token
+	// stray output (a notice, a warning) would break the JSON, so it is caught and dropped
+	ob_start();
 	$respond = static function (array $answer) use ($tokenField): void {
+		$stray = ob_get_clean();
+		if ($stray !== false && trim($stray) !== '') {
+			error_log('imforum import: unexpected output in a step: ' . substr(trim($stray), 0, 500));
+		}
 		header('Content-Type: application/json; charset=UTF-8');
-		echo json_encode($answer + ['token' => icms::$security->createToken(), 'field' => $tokenField]);
+		// names from the old data may not be valid UTF-8; they must not make the whole answer empty
+		echo json_encode($answer + ['token' => icms::$security->createToken(), 'field' => $tokenField], JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR);
 		exit;
 	};
 	if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? '')) !== 'POST' || !icms::$security->check()) {
@@ -39,16 +46,15 @@ if (strtolower((string) ($_POST['op'] ?? '')) === 'step') {
 	ignore_user_abort(true);
 	$state = (new mod_imforum_Importer($state['encoding'], $state['now']))->advance($state);
 	$answer = ['ok' => !$state['report']['errors'], 'done' => $state['done'], 'percent' => mod_imforum_Importer::percent($state), 'label' => $state['label'], 'html' => ''];
+	// the finished state stays in the session: when this answer gets lost, asking again returns the same result
+	$_SESSION[IMFORUM_IMPORT_SESSION] = $state;
 	if ($state['done']) {
-		unset($_SESSION[IMFORUM_IMPORT_SESSION]);
 		$answer['html'] = imforum_import_report_html($state['report']);
 		if ($state['report']['ok']) {
 			$answer['html'] .= '<h2>' . htmlspecialchars(_AM_IMFORUM_IMPORT_VERIFY, ENT_QUOTES, 'UTF-8') . '</h2>'
 				. imforum_import_report_html((new mod_imforum_Importer($state['encoding'], $state['now']))->verify());
 			$answer['message'] = _AM_IMFORUM_IMPORT_DONE;
 		}
-	} else {
-		$_SESSION[IMFORUM_IMPORT_SESSION] = $state;
 	}
 	$respond($answer);
 }
@@ -77,7 +83,8 @@ $form = static function () use ($encoding): string {
 	imforum_form_add($form, new icms_form_elements_Label('', $e(_AM_IMFORUM_IMPORT_STEPS)));
 	imforum_form_add($form, $select);
 	$buttons = '';
-	$resume = isset($_SESSION[IMFORUM_IMPORT_SESSION]) ? ['resume' => _AM_IMFORUM_IMPORT_RESUME] : [];
+	$last = $_SESSION[IMFORUM_IMPORT_SESSION] ?? null;
+	$resume = is_array($last) ? ['resume' => !empty($last['done']) ? _AM_IMFORUM_IMPORT_LAST_RESULT : _AM_IMFORUM_IMPORT_RESUME] : [];
 	foreach ($resume + ['check' => _AM_IMFORUM_IMPORT_CHECK, 'askrun' => _AM_IMFORUM_IMPORT_RUN, 'verify' => _AM_IMFORUM_IMPORT_VERIFY, 'askrollback' => _AM_IMFORUM_IMPORT_ROLLBACK, 'askstub' => _AM_IMFORUM_STUB_INSTALL] as $value => $label) {
 		$buttons .= '<button type="submit" name="op" value="' . $value . '">' . $e($label) . '</button> ';
 	}
