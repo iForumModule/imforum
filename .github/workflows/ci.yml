@@ -26,7 +26,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: fiammybe/impresscms
-          ref: main
+          ref: 2.0.x
           path: core
 
       - name: Set up PHP
@@ -61,7 +61,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: fiammybe/impresscms
-          ref: main
+          ref: 2.0.x
           path: core
 
       # ImpressCMS 2.0 supports PHP 7.4; the module sources must parse there
@@ -132,7 +132,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: fiammybe/impresscms
-          ref: main
+          ref: 2.0.x
           path: core
 
       - name: Set up PHP
