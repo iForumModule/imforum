@@ -4,12 +4,14 @@ parameters:
         - src
     excludePaths:
         - src/language/*
+        - src/stub/*
     bootstrapFiles:
         - tests/phpstan-bootstrap.php
     # The ImpressCMS core is checked out next to the module in CI (see .github/workflows/ci.yml)
-    # and only scanned for class and function signatures, never analysed.
+    # and only scanned for class and function signatures, never analysed. The whole libraries
+    # folder is scanned: 2.0.x keeps the classes in libraries/icms, main in libraries/Icms.
     scanDirectories:
-        - %env.ICMS_CORE_PATH%/libraries/icms
+        - %env.ICMS_CORE_PATH%/libraries
     scanFiles:
         - %env.ICMS_CORE_PATH%/include/functions.php
         - %env.ICMS_CORE_PATH%/include/cp_functions.php
@@ -38,6 +40,10 @@ parameters:
             # icms_core_DataFilter::filterTextareaDisplay() documents bool switches but compares them
             # with != 0 and !== 0, so false would still convert line breaks: the post's 0/1 flags go in as they are
             message: '#^Parameter \#[2-5] \$(smiley|icode|image|br) of static method icms_core_DataFilter::filterTextareaDisplay\(\) expects bool, int given\.$#'
+            identifier: argument.type
+        -
+            # icms_core_DataFilter::codeDecode() documents $allowimage as bool, the post's flag is 0/1
+            message: '#^Parameter \#2 \$allowimage of static method icms_core_DataFilter::codeDecode\(\) expects bool, int given\.$#'
             identifier: argument.type
         -
             # formatTimestamp() documents a string, but takes the integer timestamps that every caller passes

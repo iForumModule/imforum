@@ -66,7 +66,7 @@ final class LegacyUrlTest extends TestCase
 	public function testEveryScriptHasAStubFile(): void
 	{
 		foreach (\mod_imforum_LegacyUrl::SCRIPTS as $script) {
-			self::assertFileExists(dirname(__DIR__, 2) . '/stub/iforum/' . $script . '.php');
+			self::assertFileExists(dirname(__DIR__, 2) . '/src/stub/iforum/' . $script . '.php');
 		}
 	}
 }

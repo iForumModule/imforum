@@ -70,8 +70,14 @@ if (getenv('IMFORUM_TEST_DB_PORT')) {
 }
 
 require_once ICMS_ROOT_PATH . '/libraries/icms.php';
-require_once ICMS_ROOT_PATH . '/libraries/icms/Autoloader.php';
-icms_Autoloader::setup();
+if (is_file(ICMS_ROOT_PATH . '/libraries/icms/Autoloader.php')) {
+	// ImpressCMS 2.0.x: its own autoloader
+	require_once ICMS_ROOT_PATH . '/libraries/icms/Autoloader.php';
+	icms_Autoloader::setup();
+} else {
+	// ImpressCMS 2.1 (main): Composer's autoloader, which also loads the bridge for the legacy icms_* names
+	require_once ICMS_ROOT_PATH . '/vendor/autoload.php';
+}
 require_once ICMS_ROOT_PATH . '/include/functions.php';
 
 class_exists('icms_config_item_Handler'); // defines the ICMS_CONF_* constants

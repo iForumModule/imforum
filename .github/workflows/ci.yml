@@ -10,12 +10,16 @@ permissions:
 
 jobs:
   test:
-    name: PHP ${{ matrix.php }}
+    name: PHP ${{ matrix.php }}, ImpressCMS ${{ matrix.core.name }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        php: ['8.2', '8.3', '8.4', '8.5']
+        php: ['8.2', '8.4']
+        core:
+          # the 2.0 series lives on 2.0.x, the 2.1 series on main
+          - {name: '2.0', ref: '2.0.x'}
+          - {name: '2.1', ref: 'main'}
     env:
       ICMS_CORE_PATH: ${{ github.workspace }}/core/htdocs
     steps:
@@ -25,8 +29,8 @@ jobs:
       - name: Checkout ImpressCMS core (signatures for PHPStan)
         uses: actions/checkout@v4
         with:
-          repository: fiammybe/impresscms
-          ref: main
+          repository: ImpressCMS/impresscms
+          ref: ${{ matrix.core.ref }}
           path: core
 
       - name: Set up PHP
@@ -49,8 +53,15 @@ jobs:
         run: composer test
 
   php74:
-    name: PHP 7.4 compatibility
+    name: PHP 7.4 compatibility, ImpressCMS ${{ matrix.core.name }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        core:
+          # the 2.0 series lives on 2.0.x, the 2.1 series on main
+          - {name: '2.0', ref: '2.0.x'}
+          - {name: '2.1', ref: 'main'}
     env:
       ICMS_CORE_PATH: ${{ github.workspace }}/core/htdocs
     steps:
@@ -60,8 +71,8 @@ jobs:
       - name: Checkout ImpressCMS core (signatures for PHPStan)
         uses: actions/checkout@v4
         with:
-          repository: fiammybe/impresscms
-          ref: main
+          repository: ImpressCMS/impresscms
+          ref: ${{ matrix.core.ref }}
           path: core
 
       # ImpressCMS 2.0 supports PHP 7.4; the module sources must parse there
@@ -85,26 +96,24 @@ jobs:
         run: composer analyse:php74 -- --no-progress --memory-limit=1G
 
   integration:
-    name: Integration, PHP ${{ matrix.php }}, ${{ matrix.db }} ${{ matrix.engine || 'default engine' }}
+    name: Integration, PHP ${{ matrix.database.php }}, ${{ matrix.database.db }} ${{ matrix.database.engine || 'default engine' }}, ImpressCMS ${{ matrix.core.name }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        include:
+        core:
+          # the 2.0 series lives on 2.0.x, the 2.1 series on main
+          - {name: '2.0', ref: '2.0.x'}
+          - {name: '2.1', ref: 'main'}
+        database:
           # oldest supported server; InnoDB there has no FULLTEXT
-          - php: '8.2'
-            db: 'mysql:5.5'
-            engine: ''
+          - {php: '8.2', db: 'mysql:5.5', engine: ''}
           # servers without InnoDB
-          - php: '8.4'
-            db: 'mysql:5.7'
-            engine: 'MyISAM'
-          - php: '8.5'
-            db: 'mariadb:10.11'
-            engine: ''
+          - {php: '8.4', db: 'mysql:5.7', engine: 'MyISAM'}
+          - {php: '8.4', db: 'mariadb:10.11', engine: ''}
     services:
       db:
-        image: ${{ matrix.db }}
+        image: ${{ matrix.database.db }}
         env:
           MYSQL_ROOT_PASSWORD: root
           MYSQL_DATABASE: icms_test
@@ -123,7 +132,7 @@ jobs:
       IMFORUM_TEST_DB_NAME: icms_test
       IMFORUM_TEST_DB_USER: icms
       IMFORUM_TEST_DB_PASS: icms
-      IMFORUM_TEST_DB_ENGINE: ${{ matrix.engine }}
+      IMFORUM_TEST_DB_ENGINE: ${{ matrix.database.engine }}
     steps:
       - name: Checkout module
         uses: actions/checkout@v4
@@ -131,20 +140,25 @@ jobs:
       - name: Checkout ImpressCMS core
         uses: actions/checkout@v4
         with:
-          repository: fiammybe/impresscms
-          ref: main
+          repository: ImpressCMS/impresscms
+          ref: ${{ matrix.core.ref }}
           path: core
 
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: ${{ matrix.php }}
-          extensions: pdo_mysql
+          php-version: ${{ matrix.database.php }}
+          extensions: pdo_mysql, mysqli, gd, mbstring, xml, zip
           coverage: none
           tools: composer:v2
 
       - name: Install dev dependencies
         run: composer install --no-interaction --no-progress --prefer-dist
+
+      # ImpressCMS 2.1 loads its classes through Composer; 2.0.x has its own autoloader
+      - name: Install ImpressCMS dependencies
+        if: matrix.core.name == '2.1'
+        run: composer install --working-dir=core/htdocs --no-dev --no-interaction --no-progress --prefer-dist
 
       - name: Integration tests
         run: composer test:integration

@@ -1,7 +1,7 @@
 #!/usr/bin/env php
 <?php
 /**
- * Builds dist/imforum-<version>.zip: the module folder `imforum` and the redirect stub `iforum`.
+ * Builds dist/imforum-<version>.zip: the module folder `imforum`, which holds the redirect stub `stub/iforum`.
  *
  * Cross-platform (Windows, Linux, macOS); needs only PHP 8 with the zip extension.
  * Usage: php bin/build-release.php
@@ -82,7 +82,6 @@ try {
 
     $zip->addEmptyDir('modules');
     addTree($zip, $root . '/src', 'modules/imforum');
-    addTree($zip, $root . '/stub/iforum', 'modules/iforum');
     foreach (['LICENSE', 'README.md', 'CHANGELOG.md'] as $file) {
         addTree($zip, "$root/$file", "modules/imforum/$file");
     }

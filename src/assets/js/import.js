@@ -3,7 +3,7 @@
  *
  * Posts op=step until the answer says done. Every answer carries the security
  * token for the next request. When a request fails the loop stops; the page then
- * offers to resume from the state kept in the session.
+ * offers to resume from the state kept in the session. The finished state stays there too, so a lost last answer can be asked for again.
  *
  * @license GNU GPL v2, see LICENSE
  */
@@ -24,8 +24,8 @@
 	var token = config.token;
 	var field = config.field;
 
-	function fail(message) {
-		error.textContent = message;
+	function fail(message, status) {
+		error.textContent = message + (status ? ' (HTTP ' + status + ')' : '');
 		error.style.display = '';
 		retry.style.display = '';
 	}
@@ -34,8 +34,10 @@
 		var body = new URLSearchParams();
 		body.set('op', 'step');
 		body.set(field, token);
+		var status = 0;
 		fetch(config.url, {method: 'POST', body: body, credentials: 'same-origin', headers: {'Accept': 'application/json'}})
 			.then(function (response) {
+				status = response.status;
 				return response.json().then(function (answer) {
 					return {status: response.status, answer: answer};
 				});
@@ -65,7 +67,7 @@
 				step();
 			})
 			.catch(function () {
-				fail(config.failed);
+				fail(config.failed, status);
 			});
 	}
 
