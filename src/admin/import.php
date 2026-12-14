@@ -37,26 +37,41 @@ if (strtolower((string) ($_POST['op'] ?? '')) === 'step') {
 		http_response_code(403);
 		$respond(['ok' => false, 'done' => false, 'message' => _AM_IMFORUM_BAD_TOKEN]);
 	}
-	$state = $_SESSION[IMFORUM_IMPORT_SESSION] ?? null;
-	if (!is_array($state)) {
-		http_response_code(409);
-		$respond(['ok' => false, 'done' => true, 'message' => _AM_IMFORUM_IMPORT_NO_RUN]);
-	}
-	@set_time_limit(0);
-	ignore_user_abort(true);
-	$state = (new mod_imforum_Importer($state['encoding'], $state['now']))->advance($state);
-	$answer = ['ok' => !$state['report']['errors'], 'done' => $state['done'], 'percent' => mod_imforum_Importer::percent($state), 'label' => $state['label'], 'html' => ''];
-	// the finished state stays in the session: when this answer gets lost, asking again returns the same result
-	$_SESSION[IMFORUM_IMPORT_SESSION] = $state;
-	if ($state['done']) {
-		$answer['html'] = imforum_import_report_html($state['report']);
-		if ($state['report']['ok']) {
-			$answer['html'] .= '<h2>' . htmlspecialchars(_AM_IMFORUM_IMPORT_VERIFY, ENT_QUOTES, 'UTF-8') . '</h2>'
-				. imforum_import_report_html((new mod_imforum_Importer($state['encoding'], $state['now']))->verify());
-			$answer['message'] = _AM_IMFORUM_IMPORT_DONE;
+	// whatever goes wrong is answered as JSON with the reason, so the page can show it instead of a vague failure
+	$fail = static function (string $reason) use ($respond): void {
+		http_response_code(500);
+		$respond(['ok' => false, 'done' => true, 'html' => '', 'message' => _AM_IMFORUM_IMPORT_STEP_FAILED . ' ' . $reason]);
+	};
+	register_shutdown_function(static function () use ($fail): void {
+		$error = error_get_last();
+		if ($error !== null && in_array($error['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR], true)) {
+			$fail($error['message'] . ' (' . basename($error['file']) . ':' . $error['line'] . ')');
 		}
+	});
+	try {
+		$state = $_SESSION[IMFORUM_IMPORT_SESSION] ?? null;
+		if (!is_array($state)) {
+			http_response_code(409);
+			$respond(['ok' => false, 'done' => true, 'message' => _AM_IMFORUM_IMPORT_NO_RUN]);
+		}
+		@set_time_limit(0);
+		ignore_user_abort(true);
+		$state = (new mod_imforum_Importer($state['encoding'], $state['now']))->advance($state);
+		$answer = ['ok' => !$state['report']['errors'], 'done' => $state['done'], 'percent' => mod_imforum_Importer::percent($state), 'label' => $state['label'], 'html' => ''];
+		// the finished state stays in the session: when this answer gets lost, asking again returns the same result
+		$_SESSION[IMFORUM_IMPORT_SESSION] = $state;
+		if ($state['done']) {
+			$answer['html'] = imforum_import_report_html($state['report']);
+			if ($state['report']['ok']) {
+				$answer['html'] .= '<h2>' . htmlspecialchars(_AM_IMFORUM_IMPORT_VERIFY, ENT_QUOTES, 'UTF-8') . '</h2>'
+					. imforum_import_report_html((new mod_imforum_Importer($state['encoding'], $state['now']))->verify());
+				$answer['message'] = _AM_IMFORUM_IMPORT_DONE;
+			}
+		}
+		$respond($answer);
+	} catch (\Throwable $e) {
+		$fail(get_class($e) . ': ' . $e->getMessage() . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')');
 	}
-	$respond($answer);
 }
 
 $op = imforum_admin_op(['run', 'rollback', 'stub']);

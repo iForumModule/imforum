@@ -20,12 +20,11 @@
 	var label = document.getElementById('imforum-import-label');
 	var error = document.getElementById('imforum-import-error');
 	var retry = document.getElementById('imforum-import-retry');
-	var result = document.getElementById('imforum-import-result');
 	var token = config.token;
 	var field = config.field;
 
-	function fail(message, status) {
-		error.textContent = message + (status ? ' (HTTP ' + status + ')' : '');
+	function fail(message, status, detail) {
+		error.textContent = message + (status ? ' (HTTP ' + status + ')' : '') + (detail ? ' ' + detail : '');
 		error.style.display = '';
 		retry.style.display = '';
 	}
@@ -38,12 +37,16 @@
 		fetch(config.url, {method: 'POST', body: body, credentials: 'same-origin', headers: {'Accept': 'application/json'}})
 			.then(function (response) {
 				status = response.status;
-				return response.json().then(function (answer) {
-					return {status: response.status, answer: answer};
-				});
+				return response.text();
 			})
-			.then(function (reply) {
-				var answer = reply.answer;
+			.then(function (text) {
+				var answer;
+				try {
+					answer = JSON.parse(text);
+				} catch (e) {
+					// not JSON: show the start of what the server sent, without markup
+					throw new Error(text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300) || 'empty answer');
+				}
 				token = answer.token || token;
 				field = answer.field || field;
 				if (answer.percent !== undefined) {
@@ -52,22 +55,24 @@
 				}
 				label.textContent = answer.label || '';
 				if (answer.done) {
-					if (answer.html) {
+					// looked up now: the box follows this script on the page, so it did not exist when the script started
+					var result = document.getElementById('imforum-import-result');
+					if (answer.html && result) {
 						result.innerHTML = answer.html;
 					}
 					if (!answer.ok && !answer.html) {
-						fail(answer.message || config.failed);
+						fail(answer.message || config.failed, status);
 					}
 					return;
 				}
 				if (!answer.ok) {
-					fail(answer.message || config.failed);
+					fail(answer.message || config.failed, status);
 					return;
 				}
 				step();
 			})
-			.catch(function () {
-				fail(config.failed, status);
+			.catch(function (e) {
+				fail(config.failed, status, e && e.message ? '[' + e.message + ']' : '');
 			});
 	}
 
