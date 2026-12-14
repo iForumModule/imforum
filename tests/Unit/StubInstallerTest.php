@@ -68,8 +68,18 @@ final class StubInstallerTest extends TestCase
 		self::assertTrue($installer->isInstalled());
 		self::assertFileExists($this->dir . '/modules/iforum/viewtopic.php');
 		self::assertStringContainsString('LegacyUrl', (string) file_get_contents($this->dir . '/modules/iforum/viewtopic.php'));
+		self::assertFileDoesNotExist($this->dir . '/modules/iforum/icms_version.php', 'the core would take the folder for a module');
 		$backup = $this->dir . '/backup/iforum-backup-' . date('Ymd-His', 1_800_000_000);
 		self::assertSame('<?php // old', file_get_contents($backup . '/viewtopic.php'), 'nothing is deleted');
+	}
+
+	public function testAnOlderStubWithAModuleDefinitionLosesIt(): void
+	{
+		self::assertTrue($this->installer()->install()['ok']);
+		file_put_contents($this->dir . '/modules/iforum/icms_version.php', '<?php // from the first stub');
+
+		self::assertTrue($this->installer()->install()['ok']);
+		self::assertFileDoesNotExist($this->dir . '/modules/iforum/icms_version.php');
 	}
 
 	public function testInstallingTwiceKeepsTheFirstBackup(): void
