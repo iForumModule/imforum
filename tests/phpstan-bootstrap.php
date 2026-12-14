@@ -16,6 +16,21 @@ define('ICMS_GROUP_ADMIN', 1);
 define('ICMS_GROUP_USERS', 2);
 define('ICMS_GROUP_ANONYMOUS', 3);
 
+// ImpressCMS main renamed the classes to Icms\...; the legacy icms_* names the module uses are aliases that
+// the core's autoloader bridge creates when they are first asked for, so ask for all of them
+if (is_file($core . '/libraries/Autoloader.php')) {
+	require_once $core . '/libraries/Autoloader.php';
+	require_once $core . '/include/functions.php';
+	icms_legacy_autoloader_register();
+	foreach (array_keys(require $core . '/libraries/Icms/aliases.php') as $legacy) {
+		try {
+			class_exists($legacy) || interface_exists($legacy) || trait_exists($legacy);
+		} catch (\Throwable $e) {
+			// a class that needs the core's vendor folder stays unresolved
+		}
+	}
+}
+
 // set by the core's include/common.php at runtime
 define('_GLOBAL_LEFT', 'left');
 define('XOOPS_CACHE_PATH', '/tmp/cache');
