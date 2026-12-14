@@ -20,7 +20,6 @@
 	var label = document.getElementById('imforum-import-label');
 	var error = document.getElementById('imforum-import-error');
 	var retry = document.getElementById('imforum-import-retry');
-	var result = document.getElementById('imforum-import-result');
 	var token = config.token;
 	var field = config.field;
 
@@ -56,7 +55,9 @@
 				}
 				label.textContent = answer.label || '';
 				if (answer.done) {
-					if (answer.html) {
+					// looked up now: the box follows this script on the page, so it did not exist when the script started
+					var result = document.getElementById('imforum-import-result');
+					if (answer.html && result) {
 						result.innerHTML = answer.html;
 					}
 					if (!answer.ok && !answer.html) {
