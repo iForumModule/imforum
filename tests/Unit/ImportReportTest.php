@@ -17,6 +17,16 @@ final class ImportReportTest extends TestCase
 		require_once IMFORUM_TEST_MODULE_PATH . '/include/admin.php';
 	}
 
+	public function testTheProgressBarCarriesItsStateAsEscapedData(): void
+	{
+		$html = imforum_import_progress_html(['done' => false, 'step' => 4, 'steps' => 17, 'label' => '<b>Posts</b>'], 'import.php', '"token"', 'XOOPS_TOKEN_REQUEST');
+
+		self::assertStringContainsString('value="23"', $html);
+		self::assertStringNotContainsString('<b>Posts</b>', $html);
+		self::assertStringNotContainsString('"token"', $html);
+		self::assertStringContainsString('assets/js/import.js', $html);
+	}
+
 	public function testNamesFromTheOldDataAreEscaped(): void
 	{
 		$html = imforum_import_report_html([

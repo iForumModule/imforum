@@ -62,6 +62,13 @@ class mod_imforum_PosterInfo {
 	}
 
 	private static function formatSignature(string $signature): string {
-		return trim($signature) === '' ? '' : (string) icms_core_DataFilter::filterTextareaDisplay($signature, 1, 1, 0, 1);
+		if (trim($signature) === '') {
+			return '';
+		}
+		// a signature may hold HTML (the core stores it that way): it goes through the purifier, after smileys, BBCode and line breaks
+		$signature = (string) icms_core_DataFilter::smiley($signature);
+		$signature = (string) icms_core_DataFilter::codeDecode($signature, 0);
+		$signature = (string) icms_core_DataFilter::nl2Br($signature);
+		return (string) icms_core_DataFilter::checkVar($signature, 'html', 'output');
 	}
 }
