@@ -287,15 +287,29 @@ final class ReadingTest extends IntegrationTestCase
 		$forumId = (int) self::forum((int) self::category()->id())->id();
 		$topic = self::topic($forumId);
 		$post = self::make('post', [
-			'topic_id' => (int) $topic->id(), 'subject' => 's', 'post_text' => "<b>bold</b> [b]coded[/b]\nline", 'dohtml' => 0, 'doxcode' => 1, 'dobr' => 1,
+			'topic_id' => (int) $topic->id(), 'subject' => 's', 'post_text' => "1 < 2 & [b]coded[/b]\nline", 'dohtml' => 0, 'doxcode' => 1, 'dobr' => 1,
 		]);
 		$text = $post->toArray()['text'];
-		self::assertStringContainsString('&lt;b&gt;bold&lt;/b&gt;', $text, 'html is escaped');
+		self::assertStringContainsString('1 &lt; 2 &amp;', $text, 'text that is not HTML is escaped');
 		self::assertStringContainsString('<strong>coded</strong>', $text, 'code is converted');
 		self::assertStringContainsString('<br', $text);
 
 		$plain = self::make('post', ['topic_id' => (int) $topic->id(), 'subject' => 's', 'post_text' => '[b]x[/b]', 'doxcode' => 0]);
 		self::assertStringContainsString('[b]x[/b]', $plain->toArray()['text']);
+	}
+
+	public function testTextWithTagsIsHtmlEvenWhenDohtmlIsOff(): void
+	{
+		$forumId = (int) self::forum((int) self::category()->id())->id();
+		$topic = self::topic($forumId);
+		// iForum stored text from its editor as HTML without switching dohtml on
+		$post = self::make('post', [
+			'topic_id' => (int) $topic->id(), 'subject' => 's', 'post_text' => "<p><b>bold</b> [b]coded[/b]</p>", 'dohtml' => 0, 'doxcode' => 1, 'dobr' => 1,
+		]);
+		$text = $post->toArray()['text'];
+		self::assertStringContainsString('<b>bold</b>', $text, 'the markup is shown, not escaped');
+		self::assertStringNotContainsString('&lt;b&gt;', $text);
+		self::assertStringContainsString('<strong>coded</strong>', $text, 'code is still converted');
 	}
 
 	public function testOnlineVisitorsAreTrackedOncePerVisitor(): void
