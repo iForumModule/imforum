@@ -4,6 +4,7 @@
 
 The module moved from Alpha (phases 0 to 9) to 1.0.0 Beta.
 
+- The redirect stub has no `icms_version.php` any more: the core took the folder for a module and answered every old address with "module does not exist". Installing the stub again from the import page removes the old file.
 - imforum > Import has a button to install the redirect stub for the old iForum addresses. It refuses while iForum is still an active module or while nothing has been imported, moves the old `modules/iforum` folder to `uploads/imforum/iforum-backup` and copies the stub in its place. The stub now ships inside the module (`stub/iforum`), so the release zip no longer contains a `modules/iforum` folder that would overwrite an installed iForum.
 
 - Phase 0: module skeleton for ImpressCMS 2.0 in IPF mode, install and update routines, English and Dutch language files, CI on PHP 8.2 to 8.5.

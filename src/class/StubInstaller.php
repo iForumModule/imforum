@@ -2,6 +2,9 @@
 /**
  * Puts the redirect stub in the place of the old iForum module folder
  *
+ * The stub has no icms_version.php on purpose: the core treats a folder with one as a module and only serves
+ * its pages while that module is installed and active.
+ *
  * After the import the old addresses (modules/iforum/viewtopic.php and so on)
  * keep working through a few small scripts that redirect to imforum. This class
  * does what docs/MIGRATION.md describes by hand: it checks that the import has
@@ -56,8 +59,8 @@ class mod_imforum_StubInstaller {
 
 	/** Is the stub already in place (and not the real module)? */
 	public function isInstalled(): bool {
-		$file = $this->target . '/icms_version.php';
-		return is_file($file) && strpos((string) file_get_contents($file), "'status' => 'Stub'") !== false;
+		$file = $this->target . '/viewtopic.php';
+		return is_file($file) && strpos((string) file_get_contents($file), 'mod_imforum_LegacyUrl') !== false;
 	}
 
 	/**
@@ -67,7 +70,7 @@ class mod_imforum_StubInstaller {
 	 */
 	public function install(): array {
 		$report = ['ok' => false, 'errors' => [], 'log' => []];
-		if (!is_dir($this->source) || !is_file($this->source . '/icms_version.php')) {
+		if (!is_dir($this->source) || !is_file($this->source . '/viewtopic.php')) {
 			$report['errors'][] = sprintf(_AM_IMFORUM_STUB_ERR_SOURCE, $this->source);
 			return $report;
 		}
@@ -77,7 +80,8 @@ class mod_imforum_StubInstaller {
 			return $report;
 		}
 
-		if (is_dir($this->target) && !$this->isInstalled()) {
+		$wasInstalled = $this->isInstalled();
+		if (is_dir($this->target) && !$wasInstalled) {
 			$backup = $this->backupRoot . '/' . self::DIRNAME . '-backup-' . date('Ymd-His', $this->now);
 			if ((!is_dir($this->backupRoot) && !@mkdir($this->backupRoot, 0755, true)) || is_dir($backup) || !@rename($this->target, $backup)) {
 				$report['errors'][] = sprintf(_AM_IMFORUM_STUB_ERR_MOVE, $this->target, $backup);
@@ -99,6 +103,13 @@ class mod_imforum_StubInstaller {
 					return $report;
 				}
 				$copied++;
+			}
+		}
+		// the core takes a folder with an icms_version.php for a module and refuses its pages while that module is not
+		// active; the first stubs had one, so it goes (only from a folder that already holds the stub)
+		foreach (['icms_version.php', 'xoops_version.php'] as $marker) {
+			if ($wasInstalled && is_file($this->target . '/' . $marker) && !is_file($this->source . '/' . $marker)) {
+				@unlink($this->target . '/' . $marker);
 			}
 		}
 		$report['log'][] = sprintf(_AM_IMFORUM_STUB_LOG_COPIED, $copied);
