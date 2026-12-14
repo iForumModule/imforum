@@ -53,11 +53,17 @@ if (strtolower((string) ($_POST['op'] ?? '')) === 'step') {
 	$respond($answer);
 }
 
-$op = imforum_admin_op(['run', 'rollback']);
+$op = imforum_admin_op(['run', 'rollback', 'stub']);
 $encoding = ($_POST['encoding'] ?? $_GET['encoding'] ?? '') === mod_imforum_Importer::ENCODING_UTF8_BYTES
 	? mod_imforum_Importer::ENCODING_UTF8_BYTES
 	: mod_imforum_Importer::ENCODING_AS_IS;
 $importer = new mod_imforum_Importer($encoding);
+$stub = new mod_imforum_StubInstaller(IMFORUM_ROOT_PATH . 'stub/iforum', ICMS_ROOT_PATH . '/modules/' . mod_imforum_StubInstaller::DIRNAME, IMFORUM_UPLOAD_PATH . 'iforum-backup');
+/** What keeps the stub from being installed: nothing imported yet, or iForum still an active module */
+$stubBlockers = static fn (): array => mod_imforum_StubInstaller::blockers(
+	mod_imforum_Db::value('SELECT COUNT(*) FROM ' . mod_imforum_Db::table('post')),
+	mod_imforum_StubInstaller::moduleActive(mod_imforum_StubInstaller::DIRNAME)
+);
 
 /** The form that starts every action; the choice of encoding travels with it */
 $form = static function () use ($encoding): string {
@@ -72,7 +78,7 @@ $form = static function () use ($encoding): string {
 	imforum_form_add($form, $select);
 	$buttons = '';
 	$resume = isset($_SESSION[IMFORUM_IMPORT_SESSION]) ? ['resume' => _AM_IMFORUM_IMPORT_RESUME] : [];
-	foreach ($resume + ['check' => _AM_IMFORUM_IMPORT_CHECK, 'askrun' => _AM_IMFORUM_IMPORT_RUN, 'verify' => _AM_IMFORUM_IMPORT_VERIFY, 'askrollback' => _AM_IMFORUM_IMPORT_ROLLBACK] as $value => $label) {
+	foreach ($resume + ['check' => _AM_IMFORUM_IMPORT_CHECK, 'askrun' => _AM_IMFORUM_IMPORT_RUN, 'verify' => _AM_IMFORUM_IMPORT_VERIFY, 'askrollback' => _AM_IMFORUM_IMPORT_ROLLBACK, 'askstub' => _AM_IMFORUM_STUB_INSTALL] as $value => $label) {
 		$buttons .= '<button type="submit" name="op" value="' . $value . '">' . $e($label) . '</button> ';
 	}
 	imforum_form_add($form, new icms_form_elements_Label('', $buttons));
@@ -91,6 +97,27 @@ switch ($op) {
 			_AM_IMFORUM_IMPORT_GO
 		);
 		icms_cp_footer();
+		break;
+
+	case 'askstub':
+		$blockers = $stubBlockers();
+		if ($blockers) {
+			imforum_admin_page(9, _AM_IMFORUM_IMPORT, static fn (): string => $form() . imforum_import_report_html(['ok' => false, 'errors' => $blockers, 'warnings' => [], 'rows' => [], 'log' => []]));
+			break;
+		}
+		icms_cp_header();
+		imforum_admin_menu(9, _AM_IMFORUM_IMPORT);
+		icms_core_Message::confirm(['op' => 'stub', 'encoding' => $encoding, 'confirm' => 1], imforum_admin_url('import.php'), _AM_IMFORUM_STUB_CONFIRM, _AM_IMFORUM_IMPORT_GO);
+		icms_cp_footer();
+		break;
+
+	case 'stub':
+		// the check is repeated here: the confirmation page may be old
+		$report = ['ok' => false, 'errors' => $stubBlockers(), 'warnings' => [], 'rows' => [], 'log' => []];
+		if (!$report['errors']) {
+			$report = $stub->install() + ['warnings' => [], 'rows' => []];
+		}
+		imforum_admin_page(9, _AM_IMFORUM_IMPORT, static fn (): string => $form() . imforum_import_report_html($report), $report['ok'] ? _AM_IMFORUM_STUB_DONE : '');
 		break;
 
 	case 'run':
