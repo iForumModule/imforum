@@ -23,6 +23,33 @@
 	var token = config.token;
 	var field = config.field;
 
+	/**
+	 * The JSON object at the start of an answer, without whatever follows it
+	 *
+	 * Some sites append debug output to every page; the answer is still valid up to the closing brace.
+	 */
+	function leadingJson(text) {
+		var depth = 0, inString = false, i, c;
+		text = text.replace(/^\s+/, '');
+		for (i = 0; i < text.length; i++) {
+			c = text.charAt(i);
+			if (inString) {
+				if (c === '\\') {
+					i++;
+				} else if (c === '"') {
+					inString = false;
+				}
+			} else if (c === '"') {
+				inString = true;
+			} else if (c === '{') {
+				depth++;
+			} else if (c === '}' && --depth === 0) {
+				return text.slice(0, i + 1);
+			}
+		}
+		return text;
+	}
+
 	function fail(message, status, detail) {
 		error.textContent = message + (status ? ' (HTTP ' + status + ')' : '') + (detail ? ' ' + detail : '');
 		error.style.display = '';
@@ -42,7 +69,7 @@
 			.then(function (text) {
 				var answer;
 				try {
-					answer = JSON.parse(text);
+					answer = JSON.parse(leadingJson(text));
 				} catch (e) {
 					// not JSON: show the start of what the server sent, without markup
 					throw new Error(text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300) || 'empty answer');
