@@ -21,6 +21,10 @@ $tokenField = (defined('_TOKEN') ? _TOKEN : 'XOOPS_TOKEN') . '_REQUEST';
 
 if (strtolower((string) ($_POST['op'] ?? '')) === 'step') {
 	// Called by the progress bar: one piece of the import per request, answered in JSON with a fresh token
+	// with debugging on, the core's logger appends its dashboard to every page: an answer that is data gets none
+	if (isset(icms::$logger) && is_object(icms::$logger) && method_exists(icms::$logger, 'disableLogger')) {
+		icms::$logger->disableLogger();
+	}
 	// stray output (a notice, a warning) would break the JSON, so it is caught and dropped
 	ob_start();
 	$respond = static function (array $answer) use ($tokenField): void {
