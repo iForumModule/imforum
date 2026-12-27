@@ -45,6 +45,16 @@ Conventions:
 - Counters such as `forum_posts` and `topic_replies` are recounted by `synchronise()` on the handlers after every change, never incremented by hand.
 - Never rename or remove an object var in one release. The core drops columns that are no longer declared before the upgrade functions run, so add the new var and copy the data first, and remove the old var one release later.
 
+## Releasing
+
+1. Set `version` and `status_version` in `src/icms_version.php` and add the changes to `CHANGELOG.md`. Merge to `main`.
+2. On GitHub, create a new release with a new tag and publish it.
+3. The `Build release zip` workflow (`.github/workflows/release-build.yml`) runs `php bin/build-release.php` and attaches `imforum-<status_version>.zip` to the release, for example `imforum-1.0.0-Alpha-9.zip`.
+
+The zip name comes from `status_version` in `src/icms_version.php`, not from the tag, so update it before you publish the release. The zip contains `modules/imforum/` (the module, `LICENSE`, `README.md`, `CHANGELOG.md` and `docs/`) and the redirect stub `modules/iforum/`.
+
+To build the zip locally, run `php bin/build-release.php` (needs the PHP zip extension). The result is written to `dist/`.
+
 ## License
 
 GNU General Public License version 2, see [LICENSE](LICENSE). imforum is the successor of iForum, which is released under the same license.
