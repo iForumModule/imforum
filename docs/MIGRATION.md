@@ -23,7 +23,7 @@ Links to `modules/iforum/viewtopic.php?topic_id=12` keep working through a stub 
 
 1. Uninstall iForum in System > Modules. The stub can only be installed once iForum is no longer an active module and imforum holds the imported posts.
 2. Open imforum > Import and press **Install the redirect stub**. The old folder `modules/iforum` is moved to `uploads/imforum/iforum-backup` (nothing is deleted) and the six stub scripts are copied in its place. By hand: move `modules/iforum` away and copy `modules/imforum/stub/iforum` to `modules/iforum`.
-3. Do **not** install the stub in System > Modules: the scripts redirect without the module being installed.
+3. The stub has no module definition (`icms_version.php`) on purpose, so it does not show up in System > Modules and there is nothing to install there. The core refuses the pages of a folder that has one while its module is not active.
 4. Open an old address. It answers with a permanent redirect (301) to the same page of imforum.
 
 | Old | New |
