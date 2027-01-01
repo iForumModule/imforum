@@ -2,7 +2,7 @@
 
 Community forum module for ImpressCMS 2.0, built on the ImpressCMS Persistable Framework (IPF). imforum is the successor of iForum: same features, new code, and an importer that takes over the data of a running iForum installation.
 
-Status: module version 1.0.0 Beta. 
+Status: module version 1.0.0 Beta 2. 
 * Members start topics, reply (with a quick reply under the topic), quote, edit and delete their own posts, attach files and follow topics and forums by notification; guests can post where the group permissions allow it, behind a captcha.
 * Posts wait for a moderator when the group lacks forum_noapprove.
 * Moderators of a forum lock, pin and feature topics, move, merge and split them, delete topics, approve waiting posts, handle reports from members and suspend members, all from the front end through `moderate.php`; members report posts through `report.php`.
@@ -49,7 +49,7 @@ Conventions:
 
 1. Set `version` and `status_version` in `src/icms_version.php` and add the changes to `CHANGELOG.md`. Merge to `main`.
 2. On GitHub, create a new release with a new tag and publish it.
-3. The `Build release zip` workflow (`.github/workflows/release-build.yml`) runs `php bin/build-release.php` and attaches `imforum-<status_version>.zip` to the release, for example `imforum-1.0.0-Alpha-9.zip`.
+3. The `Build release zip` workflow (`.github/workflows/release-build.yml`) runs `php bin/build-release.php` and attaches `imforum-<status_version>.zip` to the release, for example `imforum-1.0.0-Beta-2.zip`.
 
 The zip name comes from `status_version` in `src/icms_version.php`, not from the tag, so update it before you publish the release. The zip contains `modules/imforum/` (the module, `LICENSE`, `README.md`, `CHANGELOG.md` and `docs/`) and the redirect stub `modules/iforum/`.
 
