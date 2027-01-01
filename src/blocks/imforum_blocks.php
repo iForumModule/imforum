@@ -1,6 +1,6 @@
 <?php
 /**
- * Blocks: the latest topics, the busiest topics and the most active members
+ * Blocks: the latest topics, the latest posts, the busiest topics and the most active members
  *
  * The blocks show only what the visitor may read.
  *
@@ -76,6 +76,27 @@ function imforum_block_topposters($options) {
 		$rows[] = ['member' => mod_imforum_View::poster($poster['uid'], ''), 'posts' => $poster['posts']];
 	}
 	return $rows ? ['posters' => $rows] : false;
+}
+
+/**
+ * @param array<int, string|int> $options 0: number of posts
+ * @return array<string, mixed>|false
+ */
+function imforum_block_posts($options) {
+	$permissions = mod_imforum_PermissionService::forCurrentUser();
+	$rows = [];
+	foreach (icms_getModuleHandler('post', IMFORUM_DIRNAME)->findRecentPosts($permissions->getReadableForumIds(), max(1, (int) ($options[0] ?? 10))) as $post) {
+		$forum = $permissions->getForum($post['forum_id']);
+		$rows[] = [
+			'url' => mod_imforum_View::link('topic', ['topic' => $post['topic_id'], 'post' => $post['post_id']]) . '#post-' . $post['post_id'],
+			'subject' => mod_imforum_View::escape($post['subject']),
+			'topic' => mod_imforum_View::escape($post['topic_title']),
+			'forum' => $forum === null ? '' : $forum->getVar('forum_name'),
+			'poster' => mod_imforum_View::poster($post['uid'], $post['poster_name']),
+			'time' => mod_imforum_View::time($post['post_time']),
+		];
+	}
+	return $rows ? ['posts' => $rows] : false;
 }
 
 /**

@@ -1,5 +1,5 @@
 <div class="imforum">
-	<{include file="db:imforum_breadcrumb.html"}>
+	<{include file="db:imforum_breadcrumb.html.tpl"}>
 	<h1><{$imforum_mod_title}></h1>
 	<{if $imforum_errors}>
 		<div class="errorMsg imforum-errors">

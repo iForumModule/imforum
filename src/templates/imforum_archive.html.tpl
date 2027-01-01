@@ -1,5 +1,5 @@
 <div class="imforum">
-	<{include file="db:imforum_breadcrumb.html"}>
+	<{include file="db:imforum_breadcrumb.html.tpl"}>
 	<{if $imforum_archive_topic}>
 		<h1><{$imforum_archive_topic.title}></h1>
 		<p><a href="<{$imforum_archive_topic.url}>"><{$smarty.const._MD_IMFORUM_TO_TOPIC}></a></p>

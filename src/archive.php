@@ -27,7 +27,7 @@ if ($topicId > 0) {
 	}
 }
 
-$xoopsOption['template_main'] = 'imforum_archive.html';
+$xoopsOption['template_main'] = 'imforum_archive.html.tpl';
 include_once ICMS_ROOT_PATH . '/header.php';
 global $icmsTpl, $xoTheme;
 $xoTheme->addStylesheet(IMFORUM_URL . 'assets/css/imforum.css');

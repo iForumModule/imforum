@@ -149,7 +149,7 @@ if (!$values) {
 	}
 }
 
-$xoopsOption['template_main'] = 'imforum_post.html';
+$xoopsOption['template_main'] = 'imforum_post.html.tpl';
 include_once ICMS_ROOT_PATH . '/header.php';
 global $icmsTpl, $xoTheme;
 $xoTheme->addStylesheet(IMFORUM_URL . 'assets/css/imforum.css');

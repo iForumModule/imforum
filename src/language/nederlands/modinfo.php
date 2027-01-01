@@ -17,6 +17,8 @@ define('_MI_IMFORUM_MENU_PRUNE', 'Opruimen en hertellen');
 define('_MI_IMFORUM_MENU_IMPORT', 'Importeren uit iForum');
 define('_MI_IMFORUM_BLOCK_RECENT', 'Laatste onderwerpen');
 define('_MI_IMFORUM_BLOCK_RECENT_DSC', 'De onderwerpen met de nieuwste berichten');
+define('_MI_IMFORUM_BLOCK_POSTS', 'Laatste berichten');
+define('_MI_IMFORUM_BLOCK_POSTS_DSC', 'De nieuwste berichten in alle forums die je mag lezen');
 define('_MI_IMFORUM_BLOCK_HOT', 'Drukste onderwerpen');
 define('_MI_IMFORUM_BLOCK_HOT_DSC', 'De onderwerpen met de meeste reacties die onlangs een nieuw bericht kregen');
 define('_MI_IMFORUM_BLOCK_TOPPOSTERS', 'Actiefste leden');

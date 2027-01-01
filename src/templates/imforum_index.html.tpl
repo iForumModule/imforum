@@ -1,5 +1,5 @@
 <div class="imforum">
-	<{include file="db:imforum_breadcrumb.html"}>
+	<{include file="db:imforum_breadcrumb.html.tpl"}>
 	<h1><{$smarty.const._MD_IMFORUM_TITLE}></h1>
 
 	<p class="imforum-tools">
@@ -58,5 +58,5 @@
 	<{/if}>
 
 	<{include file="db:system_notification_select.html"}>
-	<{include file="db:imforum_online.html"}>
+	<{include file="db:imforum_online.html.tpl"}>
 </div>

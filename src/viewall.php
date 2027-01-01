@@ -18,7 +18,7 @@ if ($type === 'unread' && $permissions->getUid() < 1) {
 	exit;
 }
 
-$xoopsOption['template_main'] = 'imforum_viewall.html';
+$xoopsOption['template_main'] = 'imforum_viewall.html.tpl';
 include_once ICMS_ROOT_PATH . '/header.php';
 global $icmsTpl, $xoTheme;
 $xoTheme->addStylesheet(IMFORUM_URL . 'assets/css/imforum.css');

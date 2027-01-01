@@ -1,5 +1,5 @@
 <div class="imforum">
-	<{include file="db:imforum_breadcrumb.html"}>
+	<{include file="db:imforum_breadcrumb.html.tpl"}>
 	<h1><{if $imforum_topic.prefix}>[<{$imforum_topic.prefix}>] <{/if}><{$imforum_topic.title}><{if $imforum_topic.locked}> <span class="imforum-badge"><{$smarty.const._MD_IMFORUM_LOCKED}></span><{/if}></h1>
 	<p class="imforum-tools">
 		<{$imforum_topic.replies}> <{$smarty.const._MD_IMFORUM_REPLIES}>, <{$imforum_topic.views}> <{$smarty.const._MD_IMFORUM_VIEWS}>
@@ -92,5 +92,5 @@
 
 	<p><a href="<{$imforum_topic.forum_url}>">&laquo; <{$imforum_topic.forum_name}></a></p>
 	<{include file="db:system_notification_select.html"}>
-	<{include file="db:imforum_online.html"}>
+	<{include file="db:imforum_online.html.tpl"}>
 </div>

@@ -85,6 +85,27 @@ class mod_imforum_View {
 		return htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
 	}
 
+	/**
+	 * The description of a category or forum as HTML, through the purifier
+	 *
+	 * The admin forms store HTML, and so did iForum. getVar() would show the tags as
+	 * text, because these objects have no dohtml field. Text without tags keeps its
+	 * line breaks.
+	 */
+	public static function description(icms_ipf_seo_Object $object, string $field): string {
+		// Without the marks of the core the text is purified again, whatever was stored
+		$text = trim(str_replace(
+			['<!-- input filtered -->', '<!-- filtered with htmlpurifier -->'],
+			'',
+			(string) $object->getVar($field, 'n')
+		));
+		if ($text === '') {
+			return '';
+		}
+		$hasTags = preg_match('/<[a-z][^>]*>/i', $text) === 1;
+		return (string) icms_core_DataFilter::filterHTMLdisplay($text, true, $hasTags ? 0 : 1);
+	}
+
 	public static function time(int $timestamp): string {
 		return $timestamp > 0 ? (string) formatTimestamp($timestamp, 'm') : '';
 	}
@@ -113,28 +134,31 @@ class mod_imforum_View {
 			return '';
 		}
 		$current = (int) floor($start / $perPage) + 1;
-		$link = fn (int $number, string $label, string $class = ''): string => '<a' . ($class ? ' class="' . $class . '"' : '')
-			. ' href="' . self::link($page, [$startName => ($number - 1) * $perPage] + $query) . '">' . $label . '</a>';
+		$url = fn (int $number): string => self::link($page, [$startName => ($number - 1) * $perPage] + $query);
 
-		$out = [];
+		// Bulma pagination markup; the theme wraps it in <nav class="pagination"> (unify_pager.html.tpl)
+		$out = '';
 		if ($current > 1) {
-			$out[] = $link($current - 1, '&laquo;', 'imforum-prev');
+			$out .= '<a class="pagination-previous" href="' . $url($current - 1) . '">&laquo;</a>';
 		}
+		if ($current < $pages) {
+			$out .= '<a class="pagination-next" href="' . $url($current + 1) . '">&raquo;</a>';
+		}
+		$out .= '<ul class="pagination-list">';
 		$last = 0;
 		for ($number = 1; $number <= $pages; $number++) {
 			if ($number !== 1 && $number !== $pages && abs($number - $current) > 3) {
 				continue;
 			}
 			if ($number - $last > 1) {
-				$out[] = '<span class="imforum-gap">&hellip;</span>';
+				$out .= '<li><span class="pagination-ellipsis">&hellip;</span></li>';
 			}
-			$out[] = $number === $current ? '<strong class="imforum-current">' . $number . '</strong>' : $link($number, (string) $number);
+			$out .= $number === $current
+				? '<li><a class="pagination-link is-current" aria-current="page" href="' . $url($number) . '">' . $number . '</a></li>'
+				: '<li><a class="pagination-link" href="' . $url($number) . '">' . $number . '</a></li>';
 			$last = $number;
 		}
-		if ($current < $pages) {
-			$out[] = $link($current + 1, '&raquo;', 'imforum-next');
-		}
-		return '<nav class="imforum-pager">' . implode(' ', $out) . '</nav>';
+		return $out . '</ul>';
 	}
 
 	/**
