@@ -25,6 +25,6 @@ $icmsAdminTpl->assign('imforum_stats', [
 ]);
 $icmsAdminTpl->assign('imforum_open_reports', icms_getModuleHandler('report', IMFORUM_DIRNAME)->getOpenCount());
 $icmsAdminTpl->assign('imforum_report_url', imforum_admin_url('report.php'));
-$icmsAdminTpl->display('db:imforum_admin_index.html');
+$icmsAdminTpl->display('db:imforum_admin_index.html.tpl');
 
 icms_cp_footer();

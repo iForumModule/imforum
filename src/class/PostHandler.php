@@ -202,6 +202,35 @@ class mod_imforum_PostHandler extends icms_ipf_Handler {
 		return $top;
 	}
 
+	/**
+	 * The newest approved posts over several forums, with their topic title
+	 *
+	 * @param list<int> $forumIds the forums the reader may open
+	 * @return list<array{post_id: int, topic_id: int, forum_id: int, uid: int, poster_name: string, post_time: int, subject: string, topic_title: string}>
+	 */
+	public function findRecentPosts(array $forumIds, int $limit): array {
+		$forumIds = array_values(array_filter(array_map('intval', $forumIds)));
+		if (!$forumIds) {
+			return [];
+		}
+		$topics = mod_imforum_Db::table('topic');
+		$posts = [];
+		foreach (mod_imforum_Db::rows(
+			"SELECT p.post_id, p.topic_id, p.forum_id, p.uid, p.poster_name, p.post_time, p.subject, t.topic_title"
+			. " FROM {$this->table} p JOIN $topics t ON t.topic_id = p.topic_id"
+			. ' WHERE p.approved = 1 AND t.approved = 1 AND p.forum_id IN (' . mod_imforum_Db::marks($forumIds) . ')'
+			. ' ORDER BY p.post_time DESC, p.post_id DESC LIMIT ?',
+			[...$forumIds, max(1, $limit)]
+		) as $row) {
+			$posts[] = [
+				'post_id' => (int) $row[0], 'topic_id' => (int) $row[1], 'forum_id' => (int) $row[2],
+				'uid' => (int) $row[3], 'poster_name' => (string) $row[4], 'post_time' => (int) $row[5],
+				'subject' => (string) $row[6], 'topic_title' => (string) $row[7],
+			];
+		}
+		return $posts;
+	}
+
 	public function hasPosted(int $topicId, int $uid): bool {
 		$criteria = $this->approvedIn($topicId);
 		$criteria->add(new icms_db_criteria_Item('uid', $uid));

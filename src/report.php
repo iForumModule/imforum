@@ -50,7 +50,7 @@ if ($isPost) {
 	}
 }
 
-$xoopsOption['template_main'] = 'imforum_moderate.html';
+$xoopsOption['template_main'] = 'imforum_moderate.html.tpl';
 include_once ICMS_ROOT_PATH . '/header.php';
 global $icmsTpl, $xoTheme;
 $xoTheme->addStylesheet(IMFORUM_URL . 'assets/css/imforum.css');

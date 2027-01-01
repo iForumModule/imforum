@@ -1,5 +1,5 @@
 <div class="imforum">
-	<{include file="db:imforum_breadcrumb.html"}>
+	<{include file="db:imforum_breadcrumb.html.tpl"}>
 	<h1><{$imforum_title}></h1>
 	<p class="imforum-tools">
 		<{foreach from=$imforum_filters item=filter name=filters}>
@@ -11,7 +11,7 @@
 	</p>
 	<{if $imforum_topics}>
 		<{$imforum_pager}>
-		<{include file="db:imforum_topiclist.html"}>
+		<{include file="db:imforum_topiclist.html.tpl"}>
 		<{$imforum_pager}>
 	<{else}>
 		<p><{$smarty.const._MD_IMFORUM_NO_TOPICS}></p>

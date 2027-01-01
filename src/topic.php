@@ -125,7 +125,7 @@ if (isset($_SESSION) && !isset($_SESSION['imforum_viewed'][$topicId])) {
 	$topicHandler->incrementViews($topicId);
 }
 
-$xoopsOption['template_main'] = 'imforum_topic.html';
+$xoopsOption['template_main'] = 'imforum_topic.html.tpl';
 include_once ICMS_ROOT_PATH . '/header.php';
 global $icmsTpl, $xoTheme;
 $xoTheme->addStylesheet(IMFORUM_URL . 'assets/css/imforum.css');

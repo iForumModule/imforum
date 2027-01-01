@@ -128,7 +128,7 @@ function imforum_admin_page(int $menuIndex, string $title, $content, string $int
 	$icmsAdminTpl->assign('imforum_title', $title);
 	$icmsAdminTpl->assign('imforum_intro', $intro);
 	$icmsAdminTpl->assign('imforum_content', $content instanceof Closure ? $content() : $content);
-	$icmsAdminTpl->display('db:imforum_admin.html');
+	$icmsAdminTpl->display('db:imforum_admin.html.tpl');
 	icms_cp_footer();
 }
 

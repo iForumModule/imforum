@@ -1,7 +1,7 @@
 <div class="imforum">
-	<{include file="db:imforum_breadcrumb.html"}>
+	<{include file="db:imforum_breadcrumb.html.tpl"}>
 	<h1><{$imforum_forum.name}></h1>
-	<{if $imforum_forum.description}><p class="imforum-meta"><{$imforum_forum.description}></p><{/if}>
+	<{if $imforum_forum.description}><div class="imforum-meta"><{$imforum_forum.description}></div><{/if}>
 	<{if $imforum_forum.inactive}><p class="imforum-notice"><{$smarty.const._MD_IMFORUM_FORUM_INACTIVE}></p><{/if}>
 	<{if $imforum_moderators}>
 		<p class="imforum-meta"><{$smarty.const._MD_IMFORUM_MODERATORS}>: <{foreach from=$imforum_moderators item=moderator name=mods}><{$moderator}><{if !$smarty.foreach.mods.last}>, <{/if}><{/foreach}></p>
@@ -39,7 +39,7 @@
 
 	<{if $imforum_topics}>
 		<{$imforum_pager}>
-		<{include file="db:imforum_topiclist.html"}>
+		<{include file="db:imforum_topiclist.html.tpl"}>
 		<{$imforum_pager}>
 	<{else}>
 		<p><{$smarty.const._MD_IMFORUM_NO_TOPICS}></p>
@@ -54,5 +54,5 @@
 	<{/if}>
 
 	<{include file="db:system_notification_select.html"}>
-	<{include file="db:imforum_online.html"}>
+	<{include file="db:imforum_online.html.tpl"}>
 </div>

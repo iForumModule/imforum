@@ -17,6 +17,8 @@ define('_MI_IMFORUM_MENU_PRUNE', 'Prune and recount');
 define('_MI_IMFORUM_MENU_IMPORT', 'Import from iForum');
 define('_MI_IMFORUM_BLOCK_RECENT', 'Latest topics');
 define('_MI_IMFORUM_BLOCK_RECENT_DSC', 'The topics with the newest posts');
+define('_MI_IMFORUM_BLOCK_POSTS', 'Latest posts');
+define('_MI_IMFORUM_BLOCK_POSTS_DSC', 'The newest posts in all forums you may read');
 define('_MI_IMFORUM_BLOCK_HOT', 'Busiest topics');
 define('_MI_IMFORUM_BLOCK_HOT_DSC', 'The topics with the most replies that saw a new post recently');
 define('_MI_IMFORUM_BLOCK_TOPPOSTERS', 'Most active members');

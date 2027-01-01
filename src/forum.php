@@ -33,7 +33,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['op'] ?? '') === 'markread'
 	exit;
 }
 
-$xoopsOption['template_main'] = 'imforum_forum.html';
+$xoopsOption['template_main'] = 'imforum_forum.html.tpl';
 include_once ICMS_ROOT_PATH . '/header.php';
 global $icmsTpl, $xoTheme;
 $xoTheme->addStylesheet(IMFORUM_URL . 'assets/css/imforum.css');
@@ -53,7 +53,7 @@ foreach ($visible as $child) {
 		$subforums[] = [
 			'url' => mod_imforum_View::link('forum', ['forum' => (int) $child->id()]),
 			'name' => $child->getVar('forum_name'),
-			'description' => $child->getVar('forum_desc'),
+			'description' => mod_imforum_View::description($child, 'forum_desc'),
 			'topics' => (int) $child->getVar('forum_topics', 'e'),
 			'posts' => (int) $child->getVar('forum_posts', 'e'),
 			'unread' => $unread[(int) $child->id()] ?? 0,
@@ -89,7 +89,7 @@ $icmsTpl->assign('imforum_breadcrumb', mod_imforum_View::breadcrumb($trail));
 $icmsTpl->assign('imforum_forum', [
 	'id' => $forumId,
 	'name' => $forum->getVar('forum_name'),
-	'description' => $forum->getVar('forum_desc'),
+	'description' => mod_imforum_View::description($forum, 'forum_desc'),
 	'inactive' => (int) $forum->getVar('forum_active', 'e') === 0,
 ]);
 $icmsTpl->assign('imforum_subforums', $subforums);

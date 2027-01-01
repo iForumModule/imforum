@@ -1,5 +1,5 @@
 <div class="imforum">
-	<{include file="db:imforum_breadcrumb.html"}>
+	<{include file="db:imforum_breadcrumb.html.tpl"}>
 	<{if $imforum_errors}>
 		<div class="errorMsg imforum-errors">
 			<{foreach from=$imforum_errors item=error}><p><{$error}></p><{/foreach}>

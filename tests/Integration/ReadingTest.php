@@ -14,6 +14,21 @@ final class ReadingTest extends IntegrationTestCase
 	private const GUESTS = [3];
 	private const MEMBERS = [2];
 
+	public function testDescriptionsShowTheirHtmlInsteadOfTheTags(): void
+	{
+		$forum = self::forum((int) self::category()->id());
+		$shown = static function (string $stored) use ($forum): string {
+			$forum->setVar('forum_desc', $stored);
+			return \mod_imforum_View::description($forum, 'forum_desc');
+		};
+
+		self::assertSame('<p>Ask <strong>here</strong></p>', $shown('<p>Ask <strong>here</strong></p>'));
+		self::assertSame('<p>Ask here</p>', $shown('<p>Ask here</p><!-- filtered with htmlpurifier --><!-- input filtered -->'), 'saved by the admin form');
+		self::assertStringNotContainsString('<script', $shown('<p>Hi</p><script>alert(1)</script><!-- input filtered -->'));
+		self::assertMatchesRegularExpression('#^One<br ?/?>\s*Two$#', $shown("One\nTwo"));
+		self::assertSame('', $shown(''));
+	}
+
 	public function testNothingIsVisibleWithoutPermissions(): void
 	{
 		$forum = self::forum((int) self::category()->id());

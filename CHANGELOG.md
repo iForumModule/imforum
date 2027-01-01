@@ -1,6 +1,12 @@
 # Changelog
 
-## 1.0.0 Beta (unreleased)
+## 1.0.0 Beta 2 (unreleased)
+
+- Fix: descriptions of categories and forums show their HTML (through the purifier) instead of printing the tags as text.
+- New block "Latest posts": the newest approved posts in the forums the visitor may read. `docs/dev_blocks.md` explains how blocks work.
+- All templates are renamed from `.html` to `.html.tpl`. Themes that override a template of imforum need the new file name. Update the module in the administration after copying the files.
+
+## 1.0.0 Beta
 
 The module moved from Alpha (phases 0 to 9) to 1.0.0 Beta.
 

@@ -13,7 +13,7 @@ include_once __DIR__ . '/include/common.php';
 
 $permissions = mod_imforum_PermissionService::forCurrentUser();
 
-$xoopsOption['template_main'] = 'imforum_index.html';
+$xoopsOption['template_main'] = 'imforum_index.html.tpl';
 include_once ICMS_ROOT_PATH . '/header.php';
 /** header.php creates the theme and its template engine as globals */
 global $icmsTpl, $xoTheme;
@@ -42,7 +42,7 @@ $describe = static function (mod_imforum_Forum $forum) use (&$describe, $childre
 		'id' => $forumId,
 		'url' => mod_imforum_View::link('forum', ['forum' => $forumId]),
 		'name' => $forum->getVar('forum_name'),
-		'description' => $forum->getVar('forum_desc'),
+		'description' => mod_imforum_View::description($forum, 'forum_desc'),
 		'topics' => (int) $forum->getVar('forum_topics', 'e'),
 		'posts' => (int) $forum->getVar('forum_posts', 'e'),
 		'unread' => $unread[$forumId] ?? 0,
@@ -74,7 +74,7 @@ foreach (icms_getModuleHandler('category', IMFORUM_DIRNAME)->getObjects($categor
 		$categories[] = [
 			'id' => $catId,
 			'title' => $category->getVar('cat_title'),
-			'description' => $category->getVar('cat_description'),
+			'description' => mod_imforum_View::description($category, 'cat_description'),
 			'forums' => $rows,
 		];
 	}
